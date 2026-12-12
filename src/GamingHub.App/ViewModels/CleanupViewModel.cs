@@ -4,6 +4,7 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GamingHub.App.Services;
+using GamingHub.Core.Models;
 using GamingHub.Core.Services;
 
 namespace GamingHub.App.ViewModels;
@@ -21,10 +22,57 @@ public partial class CleanupViewModel : ViewModelBase
     public ObservableCollection<string> ScanPaths { get; } = new();
     public ObservableCollection<DuplicateGroupViewModel> Groups { get; } = new();
     public ObservableCollection<DriveScanOption> Drives { get; } = new();
+    public ObservableCollection<LargeFileItemViewModel> LargeFiles { get; } = new();
+
+    public ObservableCollection<string> CleanupModes { get; } = new() { "Duplikate", "Große Dateien" };
+    [ObservableProperty] private string _selectedMode = "Duplikate";
+
+    public ObservableCollection<string> LargeFileSizeOptions { get; } = new()
+    {
+        "100 MB", "500 MB", "1 GB", "2 GB", "5 GB"
+    };
+
+    public ObservableCollection<string> LargeFileAgeOptions { get; } = new()
+    {
+        "30 Tage", "90 Tage", "180 Tage", "365 Tage"
+    };
+
+    [ObservableProperty] private string _selectedLargeFileSize = "500 MB";
+    [ObservableProperty] private string _selectedLargeFileAge = "180 Tage";
+    [ObservableProperty] private string _largeStatusText = "Wähle Ordner und starte die Suche nach großen, alten Dateien.";
+    [ObservableProperty] private int _largeFileCount;
+    [ObservableProperty] private string _largeFileTotalDisplay = "0 B";
+    [ObservableProperty] private long _largeFileTotalBytes;
+
+    public bool IsDuplicateMode => SelectedMode == "Duplikate";
+    public bool IsLargeFileMode => SelectedMode == "Große Dateien";
+
+    partial void OnSelectedModeChanged(string value)
+    {
+        OnPropertyChanged(nameof(IsDuplicateMode));
+        OnPropertyChanged(nameof(IsLargeFileMode));
+        ProgressPhase = "Bereit";
+        if (IsLargeFileMode)
+            LargeStatusText = "Wähle Mindestgröße und Alter, dann „Scan starten“.";
+        else
+            StatusText = "Wähle Ordner und starte die Prüfung auf doppelte Dateien.";
+    }
+
+    partial void OnSelectedLargeFileSizeChanged(string value)
+    {
+        AppServices.Settings.Settings.LargeFileMinSizeBytes = ParseSizeLabel(value);
+        AppServices.Settings.Save();
+    }
+
+    partial void OnSelectedLargeFileAgeChanged(string value)
+    {
+        AppServices.Settings.Settings.LargeFileMinAgeDays = ParseAgeLabel(value);
+        AppServices.Settings.Save();
+    }
 
     [ObservableProperty] private bool _isScanning;
     [ObservableProperty] private string _statusText = "Wähle Ordner und starte die Prüfung auf doppelte Dateien.";
-    [ObservableProperty] private string _progressPhase = string.Empty;
+    [ObservableProperty] private string _progressPhase = "Bereit";
     [ObservableProperty] private int _scanPercent;
     [ObservableProperty] private string _elapsedDisplay = string.Empty;
     [ObservableProperty] private int _groupsCount;
@@ -74,6 +122,9 @@ public partial class CleanupViewModel : ViewModelBase
         _etaTimer.Start();
 
         var settings = AppServices.Settings.Settings;
+        SelectedLargeFileSize = ClosestSizeLabel(settings.LargeFileMinSizeBytes);
+        SelectedLargeFileAge = ClosestAgeLabel(settings.LargeFileMinAgeDays);
+
         if (settings.CleanupScanPaths.Count > 0)
         {
             foreach (var p in settings.CleanupScanPaths)
@@ -127,8 +178,11 @@ public partial class CleanupViewModel : ViewModelBase
     private void ClearScan()
     {
         Groups.Clear();
+        LargeFiles.Clear();
         UpdateStats();
+        UpdateLargeStats();
         StatusText = "Scan gelöscht. Wähle Ordner oder Laufwerke und starte erneut.";
+        LargeStatusText = "Scan gelöscht. Wähle Ordner oder Laufwerke und starte erneut.";
     }
 
     private long MinSizeBytes => AutoMinFileSizeBytes;
@@ -199,7 +253,15 @@ public partial class CleanupViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private async Task ScanAsync()
+    private async Task Scan()
+    {
+        if (IsLargeFileMode)
+            await ScanLargeFilesAsync();
+        else
+            await ScanDuplicatesAsync();
+    }
+
+    private async Task ScanDuplicatesAsync()
     {
         if (IsScanning)
             return;
@@ -284,6 +346,185 @@ public partial class CleanupViewModel : ViewModelBase
             _cts?.Dispose();
             _cts = null;
         }
+    }
+
+    private async Task ScanLargeFilesAsync()
+    {
+        if (IsScanning)
+            return;
+
+        if (ScanPaths.Count == 0)
+        {
+            LargeStatusText = "Bitte zuerst mindestens einen Ordner oder ein Laufwerk hinzufügen.";
+            return;
+        }
+
+        _cts = new CancellationTokenSource();
+        IsScanning = true;
+        LargeFiles.Clear();
+        UpdateLargeStats();
+        LargeStatusText = "Suche große, alte Dateien…";
+        ProgressPhase = "Durchsuche Ordner…";
+        _stopwatch.Restart();
+        ScanPercent = 0;
+        ElapsedDisplay = "0sek";
+        EtaDisplay = string.Empty;
+
+        var options = new LargeFileScanOptions
+        {
+            Roots = ScanPaths.ToList(),
+            MinSizeBytes = ParseSizeLabel(SelectedLargeFileSize),
+            MinAgeDays = ParseAgeLabel(SelectedLargeFileAge)
+        };
+
+        var progress = new Progress<LargeFileScanProgress>(p =>
+        {
+            ProgressPhase = $"{p.Phase} – {p.FilesInspected:N0} Dateien geprüft";
+            LargeStatusText = $"{p.Matches} Treffer · {Format.Bytes(p.MatchedBytes)} · {p.FilesInspected:N0} Dateien geprüft";
+        });
+
+        try
+        {
+            var files = await AppServices.LargeFiles.FindAsync(options, progress, _cts.Token);
+            foreach (var file in files)
+                LargeFiles.Add(new LargeFileItemViewModel(file) { IsSelected = false });
+            UpdateLargeStats();
+
+            _stopwatch.Stop();
+            ElapsedDisplay = Format.Elapsed(_stopwatch.Elapsed);
+            EtaDisplay = string.Empty;
+            LargeStatusText = files.Count == 0
+                ? $"Keine passenden Dateien gefunden (Dauer: {ElapsedDisplay})."
+                : $"{files.Count} große Dateien gefunden · {LargeFileTotalDisplay} (Dauer: {ElapsedDisplay}).";
+            AppServices.Notifications.ShowCompleted(
+                "Cleanup – große Dateien",
+                files.Count == 0
+                    ? "Keine großen, alten Dateien gefunden."
+                    : $"{files.Count} Dateien · {LargeFileTotalDisplay} gefunden.");
+        }
+        catch (OperationCanceledException)
+        {
+            _stopwatch.Stop();
+            EtaDisplay = string.Empty;
+            LargeStatusText = "Suche abgebrochen.";
+        }
+        catch (Exception ex)
+        {
+            _stopwatch.Stop();
+            EtaDisplay = string.Empty;
+            LargeStatusText = "Fehler: " + ex.Message;
+        }
+        finally
+        {
+            IsScanning = false;
+            ProgressPhase = string.Empty;
+            _cts?.Dispose();
+            _cts = null;
+        }
+    }
+
+    [RelayCommand]
+    private void SelectAllLargeFiles()
+    {
+        foreach (var file in LargeFiles)
+            file.IsSelected = true;
+    }
+
+    [RelayCommand]
+    private void DeselectAllLargeFiles()
+    {
+        foreach (var file in LargeFiles)
+            file.IsSelected = false;
+    }
+
+    [RelayCommand]
+    private async Task DeleteSelectedLargeFilesAsync()
+    {
+        var selected = LargeFiles.Where(f => f.IsSelected).ToList();
+        if (selected.Count == 0)
+        {
+            LargeStatusText = "Keine Dateien zum Löschen ausgewählt.";
+            return;
+        }
+
+        IsScanning = true;
+        LargeStatusText = $"Lösche {selected.Count} Datei(en)…";
+        try
+        {
+            var result = await Task.Run(() =>
+                AppServices.FileDeletion.Delete(selected.Select(f => f.Path).ToList(), UseRecycleBin));
+
+            for (int i = LargeFiles.Count - 1; i >= 0; i--)
+            {
+                if (!File.Exists(LargeFiles[i].Path))
+                    LargeFiles.RemoveAt(i);
+            }
+            UpdateLargeStats();
+
+            LargeStatusText = $"{result.Deleted} Datei(en) gelöscht, {Format.Bytes(result.BytesFreed)} freigegeben." +
+                              (result.Failed > 0 ? $" {result.Failed} fehlgeschlagen." : string.Empty);
+            AppServices.Notifications.ShowCompleted("Cleanup – große Dateien", LargeStatusText);
+        }
+        catch (Exception ex)
+        {
+            LargeStatusText = "Löschen fehlgeschlagen: " + ex.Message;
+        }
+        finally
+        {
+            IsScanning = false;
+        }
+    }
+
+    private void UpdateLargeStats()
+    {
+        LargeFileCount = LargeFiles.Count;
+        LargeFileTotalBytes = LargeFiles.Sum(f => f.Model.Size);
+        LargeFileTotalDisplay = Format.Bytes(LargeFileTotalBytes);
+    }
+
+    private static long ParseSizeLabel(string label)
+    {
+        if (string.IsNullOrWhiteSpace(label))
+            return 500L * 1024 * 1024;
+
+        string numeric = new(label.Where(c => char.IsDigit(c) || c == ',' || c == '.').ToArray());
+        if (!double.TryParse(numeric.Replace(',', '.'), System.Globalization.NumberStyles.Any,
+                System.Globalization.CultureInfo.InvariantCulture, out double value))
+            value = 500;
+
+        if (label.Contains("GB", StringComparison.OrdinalIgnoreCase))
+            return (long)(value * 1024 * 1024 * 1024);
+        return (long)(value * 1024 * 1024);
+    }
+
+    private static int ParseAgeLabel(string label)
+    {
+        string numeric = new(label.Where(char.IsDigit).ToArray());
+        return int.TryParse(numeric, out int days) ? Math.Max(0, days) : 180;
+    }
+
+    private static string ClosestSizeLabel(long bytes)
+    {
+        string[] labels = { "100 MB", "500 MB", "1 GB", "2 GB", "5 GB" };
+        string best = labels[0];
+        foreach (string label in labels)
+        {
+            if (ParseSizeLabel(label) <= bytes)
+                best = label;
+        }
+        return best;
+    }
+
+    private static string ClosestAgeLabel(int days)
+    {
+        string[] labels = { "30 Tage", "90 Tage", "180 Tage", "365 Tage" };
+        string best = labels[0];
+        foreach (string label in labels)
+        {
+            if (ParseAgeLabel(label) <= days)
+                best = label;
+        }
+        return best;
     }
 
     [RelayCommand]

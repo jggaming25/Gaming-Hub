@@ -35,6 +35,9 @@ public sealed class NotificationService
 
     public event Action<NotificationKind>? Activated;
 
+    /// <summary>Unterdrückt alle Benachrichtigungen (z. B. während des Gaming Mode).</summary>
+    public bool Suppressed { get; set; }
+
     /// <summary>True, wenn native Windows-Toasts auf diesem System möglich sind.</summary>
     public bool NativeSupported { get; private set; }
 
@@ -426,6 +429,8 @@ public sealed class NotificationService
 
     private void Enqueue(NotificationKind kind, string title, string body)
     {
+        if (Suppressed)
+            return;
         if (!AppServices.Settings.Settings.DesktopNotificationsEnabled)
             return;
 

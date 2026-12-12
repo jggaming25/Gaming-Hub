@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
+using Avalonia.Media.Transformation;
 using Avalonia.Platform;
 using Avalonia.Threading;
 using System.ComponentModel;
@@ -16,6 +17,7 @@ public partial class MainWindow : Window
     public static bool AllowClose { get; set; }
 
     private TrayIcon? _tray;
+    private DispatcherTimer? _transitionTimer;
 
     public MainWindow()
     {
@@ -43,8 +45,26 @@ public partial class MainWindow : Window
         if (ContentHost is null)
             return;
 
+        // Startzustand setzen und im nächsten Frame sanft einblenden. Ein
+        // kurzer DispatcherTimer ist zuverlässiger als ein Post innerhalb
+        // desselben Render-Ticks (sonst würde die Animation übersprungen).
+        _transitionTimer?.Stop();
         ContentHost.Opacity = 0;
-        Dispatcher.UIThread.Post(() => ContentHost.Opacity = 1, DispatcherPriority.Loaded);
+        ContentHost.RenderTransform = TransformOperations.Parse("translate(0px, 14px)");
+
+        _transitionTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
+        _transitionTimer.Tick += (_, _) =>
+        {
+            _transitionTimer?.Stop();
+            _transitionTimer = null;
+
+            if (ContentHost is null)
+                return;
+
+            ContentHost.Opacity = 1;
+            ContentHost.RenderTransform = TransformOperations.Parse("translate(0px, 0px)");
+        };
+        _transitionTimer.Start();
     }
 
     private void OnKeyDown(object? sender, KeyEventArgs e)

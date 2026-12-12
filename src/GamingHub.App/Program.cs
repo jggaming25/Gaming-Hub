@@ -17,6 +17,16 @@ sealed class Program
     [STAThread]
     public static void Main(string[] args)
     {
+        // Kurzlebiger, erhöhter Helfer für die Netzwerk-/DNS-Diagnose.
+        // Wird über „Als Administrator prüfen“ gestartet und sammelt die
+        // Rohausgabe von ipconfig, nslookup, tracert usw. in einer Datei.
+        if (args.Length >= 2 && string.Equals(args[0], "--net-diag", StringComparison.Ordinal))
+        {
+            var flushDns = Array.IndexOf(args, "--flush-dns") >= 0;
+            NetworkDiagnosticsService.RunElevatedHelper(args[1], flushDns);
+            return;
+        }
+
         // Kurzlebiger, erhöhter Helfer für die Bildschirmzeit-Freigabe.
         if (Array.IndexOf(args, "--screen-time-approve") >= 0)
             return;

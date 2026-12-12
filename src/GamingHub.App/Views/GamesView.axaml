@@ -1,104 +1,208 @@
 ﻿<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:GamingHub.App.ViewModels"
-             xmlns:models="using:GamingHub.Core.Services"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d" d:DesignWidth="940" d:DesignHeight="700"
              x:Class="GamingHub.App.Views.GamesView"
              x:DataType="vm:GamesViewModel">
 
-    <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,*" Margin="12">
-        <!-- Kopfzeile: Titel -->
-        <StackPanel Grid.Row="0" Spacing="2" Margin="0,0,0,8">
-            <TextBlock Text="Spielebibliothek" Classes="h1" />
-            <TextBlock Text="{Binding StatusText}" Classes="muted" FontSize="12"
-                       TextWrapping="Wrap" Margin="0,0,12,0" />
-            <TextBlock Text="{Binding HiddenInfoText}" FontSize="11" Foreground="#FACC15" />
-        </StackPanel>
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" Margin="12">
+        <!-- Kopfbereich mit Wochenbericht und Gaming Mode -->
+        <Grid Grid.Row="0" ColumnDefinitions="*,330" ColumnSpacing="12" Margin="0,0,0,12">
+            <Border Grid.Column="0" Classes="hero">
+                <Grid RowDefinitions="*,Auto">
+                    <StackPanel Grid.Row="0" Spacing="6">
+                        <TextBlock Text="BIBLIOTHEK" Classes="eyebrow" />
+                        <TextBlock Text="Spielebibliothek" Classes="page-title" />
+                        <TextBlock Text="{Binding StatusText}" Classes="muted" FontSize="12"
+                                   TextWrapping="Wrap" MaxWidth="560" HorizontalAlignment="Left" />
+                        <TextBlock Text="{Binding HiddenInfoText}" FontSize="11" Foreground="{DynamicResource WarningBrush}" />
+                    </StackPanel>
 
-        <!-- Werkzeugleiste: bricht bei schmalem Fenster automatisch um -->
-        <WrapPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,10">
-            <TextBox Width="180" Margin="0,0,8,6" PlaceholderText="Suchen…"
-                     Text="{Binding SearchText, Mode=TwoWay}" />
-            <ComboBox Width="170" Margin="0,0,8,6" ItemsSource="{Binding DriveOptions}"
-                      SelectedItem="{Binding SelectedDrive, Mode=TwoWay}"
-                      ToolTip.Tip="Nach Laufwerk filtern" />
-            <ComboBox Width="180" Margin="0,0,8,6" ItemsSource="{Binding SortOptions}"
-                      SelectedItem="{Binding SelectedSort, Mode=TwoWay}"
-                      ToolTip.Tip="Sortierung der Bibliothek" />
-            <CheckBox Content="Nur laufende" IsChecked="{Binding OnlyRunning, Mode=TwoWay}"
-                      Margin="0,0,8,6" VerticalAlignment="Center"
-                      ToolTip.Tip="Nur gerade gestartete Spiele anzeigen" />
-            <CheckBox Content="Ausgeblendete" IsChecked="{Binding ShowHidden, Mode=TwoWay}"
-                      Margin="0,0,8,6" VerticalAlignment="Center" />
-            <Button Content="Bibliothek scannen" Command="{Binding ScanCommand}"
-                    Classes="accent" Margin="0,0,6,6" />
-            <Button Content="Vollständig scannen" Command="{Binding FullRescanCommand}"
-                    Margin="0,0,6,6" />
-            <Button Content="Scan löschen" Command="{Binding ClearScanCommand}" Margin="0,0,0,6" />
-        </WrapPanel>
+                    <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,14,0,0">
+                        <StackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal" Spacing="7">
+                                <Border Width="8" Height="8" CornerRadius="4"
+                                        Background="{DynamicResource SuccessBrush}" VerticalAlignment="Center"
+                                        IsVisible="{Binding IsGamingModeActive}" />
+                                <TextBlock Text="Gaming Mode" FontSize="12" FontWeight="SemiBold" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding GamingModeStatusText}" FontSize="11" Classes="muted"
+                                       TextWrapping="Wrap" MaxWidth="520" HorizontalAlignment="Left" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <ToggleSwitch IsChecked="{Binding GamingModeEnabled, Mode=TwoWay}"
+                                          OnContent="" OffContent=""
+                                          ToolTip.Tip="Gaming Mode in den Einstellungen erlauben" />
+                            <Button Content="{Binding GamingModeToggleText}" Command="{Binding ToggleGamingModeCommand}"
+                                    IsEnabled="{Binding GamingModeEnabled}"
+                                    Classes="accent" Padding="14,8" VerticalAlignment="Center"
+                                    ToolTip.Tip="Gaming Mode zuerst in den Einstellungen erlauben" />
+                        </StackPanel>
+                    </Grid>
+                </Grid>
+            </Border>
 
-        <!-- Kategorie-Reiter -->
-        <Border Grid.Row="2" Classes="card" Padding="8" Margin="0,0,0,10">
-            <ListBox ItemsSource="{Binding CategoryOptions}"
-                     SelectedItem="{Binding SelectedCategory, Mode=TwoWay}"
-                     Background="Transparent" BorderThickness="0" Padding="0">
-                <ListBox.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <WrapPanel />
-                    </ItemsPanelTemplate>
-                </ListBox.ItemsPanel>
-                <ListBox.ItemTemplate>
-                    <DataTemplate x:DataType="vm:CategoryFilterOption">
-                        <TextBlock Text="{Binding Label}" FontSize="12" />
-                    </DataTemplate>
-                </ListBox.ItemTemplate>
-            </ListBox>
+            <Border Grid.Column="1" Background="#0B0F1E" BorderBrush="#1FFFFFFF" BorderThickness="1"
+                    CornerRadius="18" Padding="16" BoxShadow="0 14 30 0 #40000000">
+                <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="8">
+                    <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+                        <StackPanel Grid.Column="0" Spacing="1">
+                            <TextBlock Text="Wochenbericht" Classes="section-title" />
+                            <TextBlock Text="{Binding WeekSummaryText}" FontSize="10" Classes="muted" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" HorizontalAlignment="Right">
+                            <TextBlock Text="{Binding WeekPlaytimeText}" FontSize="19" FontWeight="Bold"
+                                       HorizontalAlignment="Right" Foreground="{DynamicResource AccentCyanBrush}" />
+                            <TextBlock Text="Spielzeit" FontSize="9" Classes="muted" HorizontalAlignment="Right" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
+                        <StackPanel Grid.Column="0" Spacing="1">
+                            <TextBlock Text="{Binding WeekTopGameName}" FontSize="11" FontWeight="SemiBold"
+                                       TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding WeekTopGameText}" FontSize="9" Classes="muted" />
+                        </StackPanel>
+                        <Border Grid.Column="1" Classes="chip" Padding="7,2" VerticalAlignment="Center">
+                            <TextBlock Text="Top-Spiel" FontSize="8.5" Classes="muted" />
+                        </Border>
+                    </Grid>
+
+                    <ItemsControl Grid.Row="2" ItemsSource="{Binding WeekBars}" Height="82">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="7" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:WeekBarItem">
+                                <StackPanel Spacing="3" VerticalAlignment="Bottom"
+                                            ToolTip.Tip="{Binding Tooltip}">
+                                    <TextBlock Text="{Binding HoursText}" FontSize="7.5" Classes="muted"
+                                               HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                               MaxWidth="38" />
+                                    <Border Width="16" Height="{Binding BarHeight}" CornerRadius="5"
+                                            HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                                            Background="{Binding IsToday, Converter={x:Static vm:CommonConverters.BoolToColor}, ConverterParameter=#38E1F2:#2E3554}" />
+                                    <TextBlock Text="{Binding DayLabel}" FontSize="9" Classes="muted"
+                                               HorizontalAlignment="Center" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <StackPanel Grid.Row="3" Spacing="4">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Grid.Column="0" Text="{Binding WeekGoalText}" FontSize="10" FontWeight="SemiBold" />
+                            <TextBlock Grid.Column="1" Text="{Binding WeekProgressPercent, StringFormat='{}{0:0} %'}"
+                                       FontSize="10" Classes="muted" IsVisible="{Binding HasWeekGoal}" />
+                        </Grid>
+                        <ProgressBar Minimum="0" Maximum="100" Value="{Binding WeekProgressPercent}"
+                                     Height="5" IsVisible="{Binding HasWeekGoal}" />
+                        <TextBlock Text="{Binding WeekGoalHint}" FontSize="9.5" Classes="muted" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- Werkzeugleiste und Kategorien -->
+        <Border Grid.Row="1" Classes="card" Padding="12" Margin="0,0,0,10">
+            <StackPanel Spacing="10">
+                <WrapPanel Orientation="Horizontal">
+                    <TextBox Width="210" Margin="0,0,8,6" PlaceholderText="Spiele durchsuchen…"
+                             Text="{Binding SearchText, Mode=TwoWay}" />
+                    <ComboBox Width="170" Margin="0,0,8,6" ItemsSource="{Binding DriveOptions}"
+                              SelectedItem="{Binding SelectedDrive, Mode=TwoWay}"
+                              ToolTip.Tip="Nach Laufwerk filtern" />
+                    <ComboBox Width="180" Margin="0,0,8,6" ItemsSource="{Binding SortOptions}"
+                              SelectedItem="{Binding SelectedSort, Mode=TwoWay}"
+                              ToolTip.Tip="Sortierung der Bibliothek" />
+                    <CheckBox Content="Nur laufende" IsChecked="{Binding OnlyRunning, Mode=TwoWay}"
+                              Margin="0,0,8,6" VerticalAlignment="Center"
+                              ToolTip.Tip="Nur gerade gestartete Spiele anzeigen" />
+                    <CheckBox Content="Ausgeblendete" IsChecked="{Binding ShowHidden, Mode=TwoWay}"
+                              Margin="0,0,8,6" VerticalAlignment="Center" />
+                    <Button Content="⟳ Bibliothek scannen" Command="{Binding ScanCommand}"
+                            Classes="accent" Margin="0,0,6,6" />
+                    <Button Content="Vollständig scannen" Command="{Binding FullRescanCommand}"
+                            Classes="ghost" Margin="0,0,6,6" />
+                    <Button Content="Scan löschen" Command="{Binding ClearScanCommand}" Classes="ghost" Margin="0,0,0,6" />
+                </WrapPanel>
+
+                <Border Classes="divider" />
+
+                <ListBox Classes="pills" ItemsSource="{Binding CategoryOptions}"
+                         SelectedItem="{Binding SelectedCategory, Mode=TwoWay}">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:CategoryFilterOption">
+                            <TextBlock Text="{Binding Label}" FontSize="12" />
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </StackPanel>
         </Border>
 
-        <!-- Laufwerke (kompakt) -->
-        <ItemsControl Grid.Row="3" ItemsSource="{Binding Volumes}" Margin="0,0,0,10">
-            <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                    <WrapPanel />
-                </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-            <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:DriveItemViewModel">
-                    <Border Classes="card" Width="230" Margin="0,0,10,10" Padding="12">
-                        <StackPanel Spacing="5">
-                            <Grid ColumnDefinitions="Auto,*,Auto">
-                                <TextBlock Grid.Column="0" Text="{Binding Root}" FontWeight="SemiBold" FontSize="12" />
-                                <TextBlock Grid.Column="1" Text="{Binding Label}" Classes="muted" FontSize="11"
-                                           Margin="6,0,0,0" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                <TextBlock Grid.Column="2" Text="{Binding UsedPercent, StringFormat={}{0:0}%}"
-                                           FontSize="11" Classes="muted" VerticalAlignment="Center" />
-                            </Grid>
-                            <ProgressBar Minimum="0" Maximum="100" Value="{Binding UsedPercent}" Height="6" />
-                            <TextBlock FontSize="10" Classes="muted">
-                                <TextBlock.Text>
-                                    <MultiBinding StringFormat="{}{0} {1} frei von {2} {1}">
-                                        <Binding Path="FreeValue" />
-                                        <Binding Path="UnitLabel" />
-                                        <Binding Path="TotalValue" />
-                                    </MultiBinding>
-                                </TextBlock.Text>
-                            </TextBlock>
-                            <TextBlock Text="{Binding AccessDisplay}" FontSize="10" Foreground="#22D3EE"
-                                       TextWrapping="Wrap" IsVisible="{Binding HasAccessInfo}" />
-                        </StackPanel>
+        <!-- Laufwerke (kompakt, aufklappbar) -->
+        <Expander Grid.Row="2" IsExpanded="False" HorizontalAlignment="Stretch" Margin="0,0,0,8">
+            <Expander.Header>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="Laufwerke &amp; Speicherplatz" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
+                    <Border Classes="chip" Padding="7,2" VerticalAlignment="Center">
+                        <TextBlock Text="Details anzeigen" FontSize="9" Classes="muted" />
                     </Border>
-                </DataTemplate>
-            </ItemsControl.ItemTemplate>
-        </ItemsControl>
+                </StackPanel>
+            </Expander.Header>
+            <ScrollViewer HorizontalScrollBarVisibility="Auto"
+                          VerticalScrollBarVisibility="Disabled" Margin="0,8,0,0">
+                <ItemsControl ItemsSource="{Binding Volumes}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:DriveItemViewModel">
+                            <Border Classes="stat-tile" Width="218" Margin="0,0,10,0" Padding="12">
+                                <StackPanel Spacing="5">
+                                    <Grid ColumnDefinitions="Auto,*,Auto">
+                                        <TextBlock Grid.Column="0" Text="{Binding Root}" FontWeight="SemiBold" FontSize="12" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Label}" Classes="muted" FontSize="11"
+                                                   Margin="6,0,0,0" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="2" Text="{Binding UsedPercent, StringFormat={}{0:0}%}"
+                                                   FontSize="11" Classes="muted" VerticalAlignment="Center" />
+                                    </Grid>
+                                    <ProgressBar Minimum="0" Maximum="100" Value="{Binding UsedPercent}" Height="5" />
+                                    <TextBlock FontSize="10" Classes="muted">
+                                        <TextBlock.Text>
+                                            <MultiBinding StringFormat="{}{0} {1} frei von {2} {1}">
+                                                <Binding Path="FreeValue" />
+                                                <Binding Path="UnitLabel" />
+                                                <Binding Path="TotalValue" />
+                                            </MultiBinding>
+                                        </TextBlock.Text>
+                                    </TextBlock>
+                                    <TextBlock Text="{Binding AccessDisplay}" FontSize="10" Foreground="#22D3EE"
+                                               TextWrapping="Wrap" IsVisible="{Binding HasAccessInfo}" />
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Expander>
 
-        <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="10" Margin="0,0,0,4">
-            <ProgressBar IsIndeterminate="True" Width="140" Height="5" IsVisible="{Binding IsLoading}" />
-        </StackPanel>
+        <ProgressBar Grid.Row="3" IsIndeterminate="True" Width="160" Height="4"
+                     HorizontalAlignment="Left" IsVisible="{Binding IsLoading}" Margin="0,0,0,6" />
 
         <!-- Karten-Grid: passt sich der Fensterbreite an -->
-        <ScrollViewer Grid.Row="5" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <ScrollViewer Grid.Row="4" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
             <ItemsControl ItemsSource="{Binding Games}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
@@ -111,60 +215,86 @@
                                 Width="{Binding $parent[ScrollViewer].Bounds.Width, Converter={x:Static vm:CommonConverters.CardWidth}}">
                             <Grid>
                                 <!-- Kompakte Karte -->
-                                <Border Classes="game-card-collapsed" CornerRadius="12" ClipToBounds="True"
+                                <Border Classes="game-card-collapsed" CornerRadius="16" ClipToBounds="True"
                                         IsVisible="{Binding !IsExpanded}">
                                     <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto" Margin="12" RowSpacing="8">
-                                        <Button Grid.Row="0" Command="{Binding ToggleExpandedCommand}"
-                                                Padding="0" Background="Transparent" BorderThickness="0"
-                                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                                                Cursor="Hand" ToolTip.Tip="Details anzeigen">
-                                            <Grid Height="150">
-                                                <Border Height="150" CornerRadius="8" ClipToBounds="True"
-                                                        Background="#0F1122"
-                                                        IsVisible="{Binding HasThumbnail}">
-                                                    <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" />
-                                                </Border>
-                                                <Border Height="150" CornerRadius="8" ClipToBounds="True"
-                                                        Background="#0F1122"
-                                                        IsVisible="{Binding !HasThumbnail}">
-                                                    <TextBlock Text="{Binding Name, Converter={x:Static vm:CommonConverters.FirstChar}}"
-                                                               FontSize="44" FontWeight="Bold" Foreground="#3A3F5E"
-                                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                </Border>
+                                        <Grid Grid.Row="0" Height="150">
+                                            <Button Command="{Binding ToggleExpandedCommand}"
+                                                    Padding="0" Background="Transparent" BorderThickness="0"
+                                                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                                    Cursor="Hand" ToolTip.Tip="Details anzeigen">
+                                                <Grid Height="150">
+                                                    <Border Height="150" CornerRadius="11" ClipToBounds="True"
+                                                            Background="#0F1122"
+                                                            IsVisible="{Binding HasThumbnail}">
+                                                        <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" />
+                                                    </Border>
+                                                    <Border Height="150" CornerRadius="11" ClipToBounds="True"
+                                                            Background="#0F1122"
+                                                            IsVisible="{Binding !HasThumbnail}">
+                                                        <TextBlock Text="{Binding Name, Converter={x:Static vm:CommonConverters.FirstChar}}"
+                                                                   FontSize="44" FontWeight="Bold" Foreground="#3A3F5E"
+                                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                    </Border>
 
-                                                <Border Background="#80000000" CornerRadius="8"
-                                                        IsVisible="{Binding IsRunning}"
-                                                        HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
-                                                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6">
-                                                        <Border Width="44" Height="44" CornerRadius="22" Background="#4ADE80">
-                                                            <TextBlock Text="▶" FontSize="18" Foreground="White"
-                                                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                        </Border>
-                                                        <TextBlock Text="Läuft" FontSize="13" FontWeight="Bold" Foreground="White" />
-                                                    </StackPanel>
-                                                </Border>
-                                            </Grid>
-                                        </Button>
+                                                    <Border CornerRadius="11" VerticalAlignment="Bottom" Height="64"
+                                                            IsVisible="{Binding HasThumbnail}">
+                                                        <Border.Background>
+                                                            <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                                                                <GradientStop Color="#00000000" Offset="0" />
+                                                                <GradientStop Color="#CC080B16" Offset="1" />
+                                                            </LinearGradientBrush>
+                                                        </Border.Background>
+                                                    </Border>
 
-                                        <StackPanel Grid.Row="1" Spacing="3">
+                                                    <Border Background="#80000000" CornerRadius="11"
+                                                            IsVisible="{Binding IsRunning}">
+                                                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="5">
+                                                            <Border Width="42" Height="42" CornerRadius="21" Background="#4ADE80"
+                                                                    BoxShadow="0 0 20 0 #804ADE80">
+                                                                <TextBlock Text="▶" FontSize="17" Foreground="#062015"
+                                                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                            </Border>
+                                                            <TextBlock Text="Läuft" FontSize="12" FontWeight="Bold" Foreground="White"
+                                                                       HorizontalAlignment="Center" />
+                                                            <Border Classes="chip" Padding="7,2" IsVisible="{Binding ShowSessionTimer}"
+                                                                    HorizontalAlignment="Center" Background="#CC0B0F1E">
+                                                                <TextBlock Text="{Binding SessionTimeText}" FontSize="10"
+                                                                           FontWeight="SemiBold" Foreground="#B9F6D2" />
+                                                            </Border>
+                                                        </StackPanel>
+                                                    </Border>
+                                                </Grid>
+                                            </Button>
+
+                                            <Button Grid.Row="0" Content="{Binding FavoriteGlyph}"
+                                                    Command="{Binding ToggleFavoriteCommand}"
+                                                    Classes="icon" Foreground="#FACC15"
+                                                    HorizontalAlignment="Right" VerticalAlignment="Top"
+                                                    Margin="8" ToolTip.Tip="{Binding FavoriteTooltip}" />
+                                        </Grid>
+
+                                        <StackPanel Grid.Row="1" Spacing="4">
                                             <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="Bold"
                                                        TextTrimming="CharacterEllipsis" HorizontalAlignment="Center"
                                                        Foreground="#E5E7EB" />
                                             <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
-                                                <Border Padding="5,2" CornerRadius="4" Background="#2A3550">
+                                                <Border Padding="6,2" CornerRadius="6" Background="#1A2238">
                                                     <TextBlock Text="{Binding SourceName}" FontSize="9" Classes="muted" />
                                                 </Border>
-                                                <Border Padding="5,2" CornerRadius="4" Background="#2A3550">
+                                                <Border Padding="6,2" CornerRadius="6" Background="#1A2238">
                                                     <TextBlock Text="{Binding CategoryDisplay}" FontSize="9" Classes="muted" />
                                                 </Border>
                                             </StackPanel>
                                         </StackPanel>
 
-                                        <Grid Grid.Row="2" ColumnDefinitions="Auto,*" ColumnSpacing="6">
+                                        <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
                                             <TextBlock Grid.Column="0" Text="💾" FontSize="11" VerticalAlignment="Center" />
                                             <TextBlock Grid.Column="1" Text="{Binding SizeDisplay}" FontSize="11"
                                                        FontWeight="SemiBold" Foreground="#A855F7"
                                                        VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="2" Text="{Binding RunStateText}" FontSize="9"
+                                                       Classes="muted" VerticalAlignment="Center" />
                                         </Grid>
 
                                         <TextBlock Grid.Row="3" Text="{Binding PathDisplay}" FontSize="10"
@@ -173,12 +303,12 @@
                                                    IsVisible="{Binding HasPath}" />
 
                                         <Grid Grid.Row="4" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
-                                            <Button Grid.Column="0" Content="Starten" Command="{Binding LaunchCommand}"
+                                            <Button Grid.Column="0" Content="▶ Starten" Command="{Binding LaunchCommand}"
                                                     IsEnabled="{Binding CanLaunch}" Classes="game-btn-start"
                                                     Padding="10,7" HorizontalAlignment="Stretch"
                                                     HorizontalContentAlignment="Center" />
                                             <Button Grid.Column="1" Content="Details" Command="{Binding ToggleExpandedCommand}"
-                                                    Padding="10,7" />
+                                                    Classes="ghost" Padding="10,7" />
                                             <Button Grid.Column="2" Content="Stop" Command="{Binding StopCommand}"
                                                     IsEnabled="{Binding IsRunning}" Classes="game-btn-stop"
                                                     Padding="10,7" />
@@ -187,16 +317,16 @@
                                 </Border>
 
                                 <!-- Detailansicht -->
-                                <Border Classes="game-card-expanded" CornerRadius="12" ClipToBounds="True"
+                                <Border Classes="game-card-expanded" CornerRadius="16" ClipToBounds="True"
                                         IsVisible="{Binding IsExpanded}" Margin="0,0,0,8">
                                     <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto" Margin="16" RowSpacing="12">
                                         <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
-                                            <Border Grid.Column="0" Width="96" Height="96" CornerRadius="8" ClipToBounds="True"
+                                            <Border Grid.Column="0" Width="96" Height="96" CornerRadius="11" ClipToBounds="True"
                                                     Background="#0F1122"
                                                     IsVisible="{Binding HasThumbnail}">
                                                 <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" />
                                             </Border>
-                                            <Border Grid.Column="0" Width="96" Height="96" CornerRadius="8" ClipToBounds="True"
+                                            <Border Grid.Column="0" Width="96" Height="96" CornerRadius="11" ClipToBounds="True"
                                                     Background="#0F1122"
                                                     IsVisible="{Binding !HasThumbnail}">
                                                 <TextBlock Text="{Binding Name, Converter={x:Static vm:CommonConverters.FirstChar}}"
@@ -208,24 +338,34 @@
                                                 <TextBlock Text="{Binding Name}" FontSize="20" FontWeight="Bold"
                                                            Foreground="#E5E7EB" TextTrimming="CharacterEllipsis" />
                                                 <StackPanel Orientation="Horizontal" Spacing="6">
-                                                    <Border Background="#2A3550" CornerRadius="4" Padding="5,2">
+                                                    <Border Background="#1A2238" CornerRadius="6" Padding="6,2">
                                                         <TextBlock Text="{Binding SourceName}" FontSize="10" Classes="muted" />
                                                     </Border>
-                                                    <Border Background="#2A3550" CornerRadius="4" Padding="5,2">
+                                                    <Border Background="#1A2238" CornerRadius="6" Padding="6,2">
                                                         <TextBlock Text="{Binding CategoryDisplay}" FontSize="10" Classes="muted" />
+                                                    </Border>
+                                                    <Border Background="#1A2238" CornerRadius="6" Padding="6,2"
+                                                            IsVisible="{Binding ShowSessionTimer}">
+                                                        <TextBlock Text="{Binding SessionTimeText}" FontSize="10"
+                                                                   FontWeight="SemiBold" Foreground="#B9F6D2" />
                                                     </Border>
                                                 </StackPanel>
                                             </StackPanel>
 
-                                            <Border Grid.Column="2" Width="32" Height="32" CornerRadius="6" VerticalAlignment="Center"
-                                                    Background="{Binding IsRunning, Converter={x:Static vm:CommonConverters.BoolToColor}, ConverterParameter=#4ADE80:#F87171}"
-                                                    IsVisible="{Binding IsRunning}">
-                                                <TextBlock Text="●" FontSize="16" Foreground="White"
-                                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                            </Border>
+                                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                <Button Content="{Binding FavoriteGlyph}" Command="{Binding ToggleFavoriteCommand}"
+                                                        Classes="icon" Foreground="#FACC15"
+                                                        ToolTip.Tip="{Binding FavoriteTooltip}" />
+                                                <Border Width="32" Height="32" CornerRadius="9"
+                                                        Background="{Binding IsRunning, Converter={x:Static vm:CommonConverters.BoolToColor}, ConverterParameter=#4ADE80:#F87171}"
+                                                        IsVisible="{Binding IsRunning}">
+                                                    <TextBlock Text="●" FontSize="16" Foreground="White"
+                                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                </Border>
+                                            </StackPanel>
                                         </Grid>
 
-                                        <Border Grid.Row="1" Background="#0F1122" CornerRadius="8" Padding="12"
+                                        <Border Grid.Row="1" Background="#0B0F1E" CornerRadius="10" Padding="12"
                                                 IsVisible="{Binding HasPath}">
                                             <StackPanel Spacing="4">
                                                 <Grid ColumnDefinitions="Auto,*,Auto">
@@ -253,19 +393,19 @@
                                         </Border>
 
                                         <Grid Grid.Row="2" ColumnDefinitions="*,*,*" ColumnSpacing="10">
-                                            <Border Background="#0F1122" CornerRadius="8" Padding="12">
+                                            <Border Background="#0B0F1E" CornerRadius="10" Padding="12">
                                                 <StackPanel Spacing="4">
                                                     <TextBlock Text="⏱ Spielzeit" FontSize="10" Classes="muted" />
                                                     <TextBlock Text="{Binding PlaytimeDisplay}" FontSize="15" FontWeight="Bold" Foreground="#4ADE80" />
                                                 </StackPanel>
                                             </Border>
-                                            <Border Background="#0F1122" CornerRadius="8" Padding="12">
+                                            <Border Background="#0B0F1E" CornerRadius="10" Padding="12">
                                                 <StackPanel Spacing="4">
                                                     <TextBlock Text="📅 Zuletzt gespielt" FontSize="10" Classes="muted" />
                                                     <TextBlock Text="{Binding LastPlayedDisplay}" FontSize="13" FontWeight="Bold" Foreground="#FACC15" />
                                                 </StackPanel>
                                             </Border>
-                                            <Border Background="#0F1122" CornerRadius="8" Padding="12">
+                                            <Border Background="#0B0F1E" CornerRadius="10" Padding="12">
                                                 <StackPanel Spacing="4">
                                                     <TextBlock Text="💾 Größe" FontSize="10" Classes="muted" />
                                                     <TextBlock Text="{Binding SizeDisplay}" FontSize="13" FontWeight="Bold" Foreground="#A855F7" />
@@ -282,7 +422,7 @@
                                                     Command="{Binding ToggleHiddenCommand}" Classes="ghost"
                                                     Padding="12,8" HorizontalAlignment="Right"
                                                     ToolTip.Tip="{Binding HiddenReasonDisplay}" />
-                                            <Button Grid.Column="2" Content="Starten" Command="{Binding LaunchCommand}"
+                                            <Button Grid.Column="2" Content="▶ Starten" Command="{Binding LaunchCommand}"
                                                     IsEnabled="{Binding CanLaunch}" Classes="game-btn-start"
                                                     Padding="22,9" HorizontalAlignment="Right" />
                                             <Button Grid.Column="3" Content="Stop" Command="{Binding StopCommand}"

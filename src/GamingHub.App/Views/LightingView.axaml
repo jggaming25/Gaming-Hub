@@ -21,8 +21,49 @@
                     </StackPanel>
                 </StackPanel>
 
-                <TextBlock Text="RGB-Geräte werden gesucht…" FontSize="11" Classes="muted"
-                           IsVisible="{Binding !HasDevices}" TextWrapping="Wrap" />
+                <!-- Aktionen: Start / Neustart / erneute Gerätesuche -->
+                <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Left">
+                    <Button Content="⚙ OpenRGB starten" Command="{Binding StartOpenRgbCommand}"
+                            Classes="accent" FontSize="11" Padding="10,6"
+                            IsVisible="{Binding ShowStartActions}" />
+                    <Button Content="🔄 Neu suchen" Command="{Binding RescanDevicesCommand}"
+                            Classes="ghost" FontSize="11" Padding="9,6"
+                            IsVisible="{Binding ShowConnectedActions}"
+                            IsEnabled="{Binding CanRescan}" />
+                    <Button Content="↻ Neu starten" Command="{Binding RestartOpenRgbCommand}"
+                            Classes="ghost" FontSize="11" Padding="9,6"
+                            IsVisible="{Binding ShowConnectedActions}" />
+                    <Button Content="🛡 Admin" Command="{Binding RestartOpenRgbAdminCommand}"
+                            Classes="ghost" FontSize="11" Padding="9,6"
+                            ToolTip.Tip="Startet OpenRGB mit Administratorrechten – wichtig für Mainboard-, RAM- und viele Lüfter-Geräte" />
+                </StackPanel>
+
+                <TextBlock Text="{Binding DeviceSummary}" FontSize="11" Classes="muted" TextWrapping="Wrap" />
+
+                <!-- Warnung: Hersteller-Software belegt Geräte -->
+                <Border Classes="fade-in" IsVisible="{Binding ShowVendorWarning}"
+                        Background="#FB923C18" BorderBrush="#FB923C88" BorderThickness="1"
+                        CornerRadius="10" Padding="10">
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="⚠ Hersteller-Software aktiv" FontWeight="SemiBold"
+                                   FontSize="12" Foreground="#FDBA74" />
+                        <TextBlock Text="{Binding VendorWarningText}" FontSize="11" TextWrapping="Wrap" />
+                        <TextBlock Text="Diese Programme können RGB-Geräte exklusiv belegen. Beende sie testweise und klicke „Neu suchen“."
+                                   FontSize="10" Classes="muted" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Hilfe, wenn nicht alle Geräte erkannt werden -->
+                <Border IsVisible="{Binding ShowSetupHint}"
+                        Background="#22D3EE12" BorderBrush="#22D3EE55" BorderThickness="1"
+                        CornerRadius="10" Padding="10">
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="🔍 Nicht alle Geräte sichtbar?" FontWeight="SemiBold"
+                                   FontSize="12" Foreground="#67E8F9" />
+                        <TextBlock Text="Maus, Lüfter, RAM und Mainboard-RGB werden oft nur erkannt, wenn keine Hersteller-Software die Geräte blockiert. Für Mainboard/Lüfter/RAM zusätzlich „🛡 Admin“ starten und danach „Neu suchen“."
+                                   FontSize="10.5" Classes="muted" TextWrapping="Wrap" LineHeight="17" />
+                    </StackPanel>
+                </Border>
 
                 <!-- Geräte -->
                 <Border Classes="card">

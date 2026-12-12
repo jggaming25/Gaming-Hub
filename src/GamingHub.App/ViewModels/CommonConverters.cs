@@ -75,7 +75,10 @@ public sealed class BoolToColorConverter : IValueConverter
             True = parts[0];
             False = parts[1];
         }
-        return Color.Parse(value is true ? True : False);
+
+        // SolidColorBrush zurückgeben: Color-Werte werden bei Bindings nicht
+        // automatisch in einen Brush umgewandelt (Background/Foreground bleiben sonst leer).
+        return new SolidColorBrush(Color.Parse(value is true ? True : False));
     }
 
     public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
@@ -111,6 +114,10 @@ public sealed class RgbTypeToGlyphConverter : IValueConverter
                 RgbDeviceType.Motherboard => "🖥",
                 RgbDeviceType.Ram => "🧠",
                 RgbDeviceType.LedStrip => "💡",
+                RgbDeviceType.Headset => "🎧",
+                RgbDeviceType.Light => "💡",
+                RgbDeviceType.Speaker => "🔊",
+                RgbDeviceType.Gamepad => "🎮",
                 _ => "💡"
             };
         return "💡";

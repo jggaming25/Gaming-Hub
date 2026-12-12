@@ -141,7 +141,85 @@
                     </Border>
                 </Grid>
 
-                <!-- Detaillierte Systeminformationen + Kopierbutton -->
+                <!-- Temperaturen & SMART -->
+                <Border Classes="card" Padding="14">
+                    <StackPanel Spacing="10">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="Temperaturen &amp; Datenträger-Gesundheit" FontWeight="SemiBold" FontSize="14" />
+                                <TextBlock Text="CPU-/GPU-Sensoren und SMART-Werte der eingebauten Datenträger."
+                                           FontSize="11" Classes="muted" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <Border Grid.Column="1" Classes="chip" VerticalAlignment="Center">
+                                <TextBlock Text="Hardware-Monitoring" FontSize="9" Classes="muted" />
+                            </Border>
+                        </Grid>
+
+                        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="10">
+                            <Border Grid.Column="0" Background="#0B0F1E" CornerRadius="10" Padding="12">
+                                <StackPanel Spacing="3">
+                                    <TextBlock Text="CPU-Temperatur" FontSize="10" Classes="muted" />
+                                    <TextBlock Text="{Binding CpuTempDisplay}" FontSize="20" FontWeight="Bold" Foreground="#38BDF8" />
+                                </StackPanel>
+                            </Border>
+                            <Border Grid.Column="1" Background="#0B0F1E" CornerRadius="10" Padding="12">
+                                <StackPanel Spacing="3">
+                                    <TextBlock Text="GPU-Temperatur" FontSize="10" Classes="muted" />
+                                    <TextBlock Text="{Binding GpuTempDisplay}" FontSize="20" FontWeight="Bold" Foreground="#A855F7" />
+                                </StackPanel>
+                            </Border>
+                            <Border Grid.Column="2" Background="#0B0F1E" CornerRadius="10" Padding="12">
+                                <StackPanel Spacing="3">
+                                    <TextBlock Text="Datenträger" FontSize="10" Classes="muted" />
+                                    <TextBlock Text="{Binding Disks.Count, StringFormat='{}{0} erkannt'}" FontSize="20" FontWeight="Bold" Foreground="#4ADE80" />
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <TextBlock Text="{Binding HealthStatusText}" FontSize="10" Foreground="#FACC15"
+                                   TextWrapping="Wrap" IsVisible="{Binding HealthStatusText, Converter={x:Static vm:CommonConverters.NotEmpty}}" />
+
+                        <TextBlock Text="Keine SMART-Daten verfügbar. Als Administrator starten oder die Windows-Speicherverwaltung prüfen."
+                                   FontSize="11" Classes="muted" TextWrapping="Wrap" IsVisible="{Binding !HasDisks}" />
+
+                        <StackPanel Spacing="4" IsVisible="{Binding HasDisks}">
+                            <Grid ColumnDefinitions="2*,*,*,90,70,70,80">
+                                <TextBlock Grid.Column="0" Text="Datenträger" FontSize="10" Classes="muted" />
+                                <TextBlock Grid.Column="1" Text="Typ" FontSize="10" Classes="muted" />
+                                <TextBlock Grid.Column="2" Text="Status" FontSize="10" Classes="muted" />
+                                <TextBlock Grid.Column="3" Text="Größe" FontSize="10" Classes="muted" HorizontalAlignment="Right" />
+                                <TextBlock Grid.Column="4" Text="Temp." FontSize="10" Classes="muted" HorizontalAlignment="Right" />
+                                <TextBlock Grid.Column="5" Text="Abnutzung" FontSize="10" Classes="muted" HorizontalAlignment="Right" />
+                                <TextBlock Grid.Column="6" Text="Betrieb" FontSize="10" Classes="muted" HorizontalAlignment="Right" />
+                            </Grid>
+                            <Border Classes="divider" />
+                            <ItemsControl ItemsSource="{Binding Disks}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:DiskHealthRow">
+                                        <Grid ColumnDefinitions="2*,*,*,90,70,70,80" Margin="0,3">
+                                            <TextBlock Grid.Column="0" Text="{Binding Name}" FontSize="12"
+                                                       FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="1" Text="{Binding MediaType}" FontSize="11"
+                                                       Classes="muted" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="2" Text="{Binding Health}" FontSize="11" FontWeight="SemiBold"
+                                                       Foreground="{Binding IsHealthy, Converter={x:Static vm:CommonConverters.BoolToColor}, ConverterParameter=#4ADE80:#F87171}"
+                                                       VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="3" Text="{Binding SizeDisplay}" FontSize="11"
+                                                       Classes="muted" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="4" Text="{Binding TemperatureDisplay}" FontSize="11"
+                                                       HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="5" Text="{Binding WearDisplay}" FontSize="11"
+                                                       Classes="muted" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="6" Text="{Binding PowerOnDisplay}" FontSize="11"
+                                                       Classes="muted" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
                 <Border Classes="card" Padding="14">
                     <StackPanel Spacing="10">
                         <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">

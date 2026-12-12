@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace GamingHub.Core.Models;
 
 public enum GameSource
@@ -63,7 +65,13 @@ public sealed class GameInfo
     public TimeSpan TotalPlaytime { get; set; }
     public DateTime? LastPlayedUtc { get; set; }
 
+    /// <summary>Laufzeitstatus – wird bewusst nicht im Cache gespeichert, damit
+    /// beim Start frische Sitzungen erkannt und Timer/Toasts ausgelöst werden.</summary>
+    [JsonIgnore]
     public bool IsRunning { get; set; }
+
+    /// <summary>True, wenn der Eintrag als Favorit markiert ist.</summary>
+    public bool IsFavorite { get; set; }
 
     /// <summary>True, wenn der Eintrag dauerhaft bzw. automatisch ausgeblendet ist.</summary>
     public bool IsHidden { get; set; }

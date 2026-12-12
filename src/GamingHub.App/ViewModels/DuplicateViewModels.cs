@@ -82,3 +82,29 @@ public partial class DuplicateGroupViewModel : ViewModelBase
     [CommunityToolkit.Mvvm.Input.RelayCommand]
     private void SelectNoFiles() => SelectNone();
 }
+
+/// <summary>Eine Zeile im Große-Dateien-Modus des Cleanups.</summary>
+public partial class LargeFileItemViewModel : ViewModelBase
+{
+    [ObservableProperty] private bool _isSelected;
+
+    public LargeFileItem Model { get; }
+
+    public LargeFileItemViewModel(LargeFileItem model) => Model = model;
+
+    public string FileName => Model.FileName;
+    public string Directory => Model.DirectoryName;
+    public string Path => Model.Path;
+    public string SizeDisplay => Format.Bytes(Model.Size);
+    public string DateDisplay => Model.LastWriteUtc.ToLocalTime().ToString("dd.MM.yyyy");
+    public string AgeText
+    {
+        get
+        {
+            var age = DateTime.UtcNow - Model.LastWriteUtc;
+            if (age.TotalDays >= 365) return $"{(int)(age.TotalDays / 365)} Jahr(e) alt";
+            if (age.TotalDays >= 30) return $"{(int)age.TotalDays} Tage alt";
+            return $"{(int)Math.Max(1, age.TotalDays)} Tag(e) alt";
+        }
+    }
+}

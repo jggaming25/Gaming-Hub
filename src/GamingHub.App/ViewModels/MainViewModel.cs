@@ -46,6 +46,12 @@ public partial class MainViewModel : ViewModelBase
 
     [ObservableProperty] private NavItem? _selectedNav;
     [ObservableProperty] private ViewModelBase? _selectedView;
+    [ObservableProperty] private string _currentPageTitle = "Spiele";
+    [ObservableProperty] private bool _showGamingModeActive;
+    [ObservableProperty] private bool _showRunningGame;
+    [ObservableProperty] private string _runningGameName = string.Empty;
+    [ObservableProperty] private string _runningGameTime = string.Empty;
+    private readonly DispatcherTimer _liveStatusTimer;
 
     public string AppName => AppInfo.AppName;
     public string Tagline => AppInfo.Tagline;
@@ -213,7 +219,40 @@ public partial class MainViewModel : ViewModelBase
         _updateCheckTimer.Tick += async (_, _) => await CheckForUpdatesInBackgroundAsync();
         _updateCheckTimer.Start();
 
+        _liveStatusTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        _liveStatusTimer.Tick += (_, _) => UpdateLiveStatus();
+        _liveStatusTimer.Start();
+        UpdateLiveStatus();
+
         _ = LoadFlagsAsync();
+    }
+
+    private void UpdateLiveStatus()
+    {
+        ShowGamingModeActive = AppServices.GamingMode.IsActive;
+
+        var running = AppServices.Games.Games
+            .FirstOrDefault(g => g.IsRunning && g.Category == GamingHub.Core.Models.GameCategory.Game);
+        ShowRunningGame = running is not null;
+        if (running is null)
+        {
+            RunningGameName = string.Empty;
+            RunningGameTime = string.Empty;
+            return;
+        }
+
+        RunningGameName = running.Name;
+        var elapsed = AppServices.Games.GetSessionDuration(running);
+        if (elapsed is null)
+        {
+            RunningGameTime = string.Empty;
+            return;
+        }
+
+        var value = elapsed.Value;
+        RunningGameTime = value.TotalHours >= 1
+            ? $"{(int)value.TotalHours:00}:{value.Minutes:00}:{value.Seconds:00}"
+            : $"{value.Minutes:00}:{value.Seconds:00}";
     }
 
     private async Task CheckForUpdatesInBackgroundAsync()
@@ -308,6 +347,7 @@ public partial class MainViewModel : ViewModelBase
     partial void OnSelectedNavChanged(NavItem? value)
     {
         SelectedView = value?.ViewModel;
+        CurrentPageTitle = value?.Title ?? string.Empty;
         NotifyPremiumLockChanged();
 
         if (value?.ViewModel is ResourcesViewModel res)

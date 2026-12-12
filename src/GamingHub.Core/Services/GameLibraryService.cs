@@ -26,18 +26,27 @@ public sealed class GameLibraryService
     private readonly EpicScanner _epic = new();
     private readonly RegistryAppScanner _registry = new();
     private readonly PlaytimeStore _playtime;
+    private readonly DailyPlaytimeStore _dailyPlaytime;
     private readonly WebResearchService _research = new();
     private readonly string _cachePath;
+    private readonly Dictionary<string, DateTime> _sessionStartedUtc = new(StringComparer.OrdinalIgnoreCase);
 
     private DateTime _lastTickUtc;
     private DateTime _lastSaveUtc = DateTime.UtcNow;
     private string _markers = string.Empty;
+
+    /// <summary>Wird ausgelöst, wenn ein Spiel von „nicht gestartet“ auf „läuft“ wechselt.</summary>
+    public event Action<GameInfo>? SessionStarted;
+
+    /// <summary>Wird ausgelöst, wenn ein laufendes Spiel beendet wurde.</summary>
+    public event Action<GameInfo>? SessionEnded;
 
     public List<GameInfo> Games { get; private set; } = new();
 
     public GameLibraryService(string dataDirectory)
     {
         _playtime = new PlaytimeStore(dataDirectory);
+        _dailyPlaytime = new DailyPlaytimeStore(dataDirectory);
         _cachePath = Path.Combine(dataDirectory, "games-cache.json");
         _iconCacheDir = Path.Combine(dataDirectory, "game-icons");
         Directory.CreateDirectory(_iconCacheDir);
@@ -461,10 +470,29 @@ public sealed class GameLibraryService
         foreach (var game in Games)
         {
             bool running = IsGameRunning(game, processes);
+            bool wasRunning = game.IsRunning;
             game.IsRunning = running;
 
+            if (running && !wasRunning)
+            {
+                _sessionStartedUtc[game.Id] = now;
+                SessionStarted?.Invoke(game);
+            }
+            else if (!running && wasRunning)
+            {
+                _sessionStartedUtc.Remove(game.Id);
+                SessionEnded?.Invoke(game);
+            }
+
             if (running && delta is > 0 and < 300)
+            {
                 _playtime.AddSeconds(game.Id, delta, now);
+
+                // Tageswerte nur für echte Spiele: Hintergrund-Apps (Discord,
+                // Browser, Tools) sollen den Wochenbericht nicht verfälschen.
+                if (game.Category == GameCategory.Game)
+                    _dailyPlaytime.AddSeconds(game.Id, delta, now);
+            }
 
             var rec = _playtime.Get(game.Id);
             game.TotalPlaytime = TimeSpan.FromSeconds(rec.TotalSeconds);
@@ -474,19 +502,59 @@ public sealed class GameLibraryService
         if ((now - _lastSaveUtc).TotalSeconds > 30)
         {
             _playtime.Save();
+            _dailyPlaytime.Save();
             _lastSaveUtc = now;
         }
     }
 
-    public void SavePlaytime() => _playtime.Save();
+    public void SavePlaytime()
+    {
+        _playtime.Save();
+        _dailyPlaytime.Save();
+    }
+
+    /// <summary>Laufzeit der aktuellen Sitzung (null, wenn das Spiel nicht läuft).</summary>
+    public TimeSpan? GetSessionDuration(GameInfo game)
+    {
+        return _sessionStartedUtc.TryGetValue(game.Id, out var started)
+            ? DateTime.UtcNow - started
+            : null;
+    }
+
+    /// <summary>Zugriff auf die Tageswerte für Wochenberichte.</summary>
+    public DailyPlaytimeStore DailyPlaytime => _dailyPlaytime;
+
+    /// <summary>Schreibt den aktuellen Bibliothekszustand (Favoriten, Cover) in den Cache.</summary>
+    public void SaveMetadata() => SaveCache(Games, _markers);
+
+    /// <summary>Prozesse von Launchern, Installern und Updatern zählen nicht als
+    /// laufendes Spiel – auch wenn sie im Installationsordner liegen.</summary>
+    private static bool IsLauncherProcess(string name)
+    {
+        string[] blocked =
+        {
+            "steam", "steamservice", "steamwebhelper", "gameoverlayui",
+            "steamerrorreporter", "uninstall", "unins000", "setup", "installer",
+            "update", "updater", "updater_bootstrap", "crashhandler", "crashreport"
+        };
+        return blocked.Contains(name, StringComparer.OrdinalIgnoreCase);
+    }
 
     private static bool IsGameRunning(GameInfo game, List<(string Name, string? Path)> processes)
     {
+        bool hasProcessName = !string.IsNullOrWhiteSpace(game.ProcessName);
+
         foreach (var (name, path) in processes)
         {
-            if (!string.IsNullOrWhiteSpace(game.ProcessName) &&
+            if (hasProcessName &&
                 string.Equals(name, game.ProcessName, StringComparison.OrdinalIgnoreCase))
                 return true;
+
+            // Der Ordner-Fallback hilft bei Spielen ohne gepflegten Prozessnamen
+            // (z. B. Roblox). Launcher-Prozesse werden dabei bewusst ignoriert,
+            // damit Steam & Co. nicht dauerhaft als laufendes Spiel gelten.
+            if (IsLauncherProcess(name))
+                continue;
 
             if (!string.IsNullOrWhiteSpace(game.InstallPath) && path is not null &&
                 path.StartsWith(game.InstallPath, StringComparison.OrdinalIgnoreCase))

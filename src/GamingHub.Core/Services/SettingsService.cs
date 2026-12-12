@@ -63,4 +63,44 @@ public sealed class SettingsService
             // ignore persistence errors
         }
     }
+
+    /// <summary>Schreibt die aktuellen Einstellungen als lesbare JSON-Datei.</summary>
+    public void ExportTo(string path)
+    {
+        string json = JsonSerializer.Serialize(Settings, JsonOptions);
+        File.WriteAllText(path, json);
+    }
+
+    /// <summary>Liest Einstellungen aus einer JSON-Datei und übernimmt sie sofort.</summary>
+    public (bool Ok, string Error) ImportFrom(string path)
+    {
+        try
+        {
+            string json = File.ReadAllText(path);
+            var imported = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions);
+            if (imported is null)
+                return (false, "Die Datei enthält keine gültigen Einstellungen.");
+
+            // Pflichtfelder defensiv reparieren, damit ein manuell bearbeiteter
+            // Export die App nicht in einen unbrauchbaren Zustand bringt.
+            imported.CleanupScanPaths ??= new List<string>();
+            imported.GamingModeCloseProcesses ??= new List<string>();
+            if (imported.FirstEverLaunchUtc is null)
+                imported.FirstEverLaunchUtc = Settings.FirstEverLaunchUtc ?? DateTime.UtcNow;
+            if (imported.FirstRunUtc == default)
+                imported.FirstRunUtc = Settings.FirstRunUtc;
+
+            Settings = imported;
+            Save();
+            return (true, string.Empty);
+        }
+        catch (JsonException)
+        {
+            return (false, "Die Datei ist keine gültige Gaming-Hub-Einstellungsdatei.");
+        }
+        catch (Exception ex)
+        {
+            return (false, ex.Message);
+        }
+    }
 }

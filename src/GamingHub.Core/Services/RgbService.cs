@@ -150,6 +150,93 @@ public sealed class RgbService : IDisposable
         DevicesChanged?.Invoke();
     }
 
+    /// <summary>
+    /// Fordert OpenRGB auf, die Hardware neu zu durchsuchen, und lädt danach die
+    /// aktualisierte Geräteliste. Damit werden auch Geräte erkannt, die erst
+    /// nach dem Start von OpenRGB verfügbar wurden (z. B. Maus oder Lüfter,
+    /// nachdem die Hersteller-Software beendet wurde).
+    /// </summary>
+    public async Task<bool> RescanDevicesAsync(int timeoutMs = 20000)
+    {
+        if (!_client.IsConnected)
+            return false;
+
+        return await Task.Run(async () =>
+        {
+            try
+            {
+                List<OpenRgbController>? latest = null;
+                var before = _client.GetControllers().Count;
+
+                _client.RequestRescanDevices();
+
+                // Die Erkennung kann mehrere Sekunden dauern. Währenddessen
+                // beantwortet OpenRGB Controller-Abfragen teils verzögert oder
+                // gar nicht – solche Timeouts sind normal und werden bis zum
+                // Ablauf der Frist weiter versucht.
+                var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
+                var lastCount = before;
+                var lastChangeUtc = DateTime.UtcNow;
+
+                while (DateTime.UtcNow < deadline)
+                {
+                    await Task.Delay(1000).ConfigureAwait(false);
+
+                    try
+                    {
+                        latest = _client.GetControllers();
+                    }
+                    catch
+                    {
+                        // Erkennung läuft noch / Socket kurz blockiert.
+                        continue;
+                    }
+
+                    if (latest.Count != lastCount)
+                    {
+                        lastCount = latest.Count;
+                        lastChangeUtc = DateTime.UtcNow;
+                    }
+
+                    // Nach einer Änderung noch kurz auf weitere Geräte warten,
+                    // damit die Erkennung nicht mitten in der Liste abbricht.
+                    if (latest.Count != before &&
+                        (DateTime.UtcNow - lastChangeUtc).TotalMilliseconds >= 2000)
+                        break;
+                }
+
+                if (latest is null)
+                {
+                    // Letzter Versuch. Ist die Verbindung durch die Erkennung
+                    // gestört, einmal neu verbinden und die Liste frisch laden.
+                    try
+                    {
+                        latest = _client.GetControllers();
+                    }
+                    catch
+                    {
+                        try
+                        {
+                            _client.Connect(DefaultHost, ManagedPort, "GamingHub");
+                            latest = _client.GetControllers();
+                        }
+                        catch
+                        {
+                            return false;
+                        }
+                    }
+                }
+
+                ApplyControllers(latest);
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }).ConfigureAwait(false);
+    }
+
     /// <summary>Prüft, ob der eigene OpenRGB-SDK-Server erreichbar ist.</summary>
     public static bool IsServerRunning(string host = DefaultHost, int port = ManagedPort)
     {
@@ -164,8 +251,10 @@ public sealed class RgbService : IDisposable
         }
     }
 
-    /// <summary>Versucht eine lokale oder verwaltete OpenRGB-Installation zu starten.</summary>
-    public bool TryLaunchOpenRgb()
+    /// <summary>Versucht eine lokale oder verwaltete OpenRGB-Installation zu starten.
+    /// Mit <paramref name="elevated"/> wird OpenRGB über UAC mit Administratorrechten
+    /// gestartet – nötig für Mainboard-, RAM- und viele Lüfter-/SMBus-Geräte.</summary>
+    public bool TryLaunchOpenRgb(bool elevated = false)
     {
         foreach (var path in EnumerateLaunchCandidates())
         {
@@ -173,7 +262,7 @@ public sealed class RgbService : IDisposable
             {
                 if (File.Exists(path))
                 {
-                    Process.Start(new ProcessStartInfo(path)
+                    var startInfo = new ProcessStartInfo(path)
                     {
                         UseShellExecute = true,
                         // Wichtig: Arbeitsverzeichnis explizit auf den OpenRGB-Ordner setzen.
@@ -187,7 +276,12 @@ public sealed class RgbService : IDisposable
                         // nicht angesprochen wird. --startminimized zeigt nur die
                         // minimierte GUI in der Taskleiste.
                         Arguments = $"--server --server-port {ManagedPort} --startminimized"
-                    });
+                    };
+
+                    if (elevated)
+                        startInfo.Verb = "runas";
+
+                    Process.Start(startInfo);
                     return true;
                 }
             }
@@ -218,13 +312,13 @@ public sealed class RgbService : IDisposable
     /// altem Port) wird beendet, damit nicht zwei Instanzen um dasselbe Gerät
     /// konkurrieren. Fremde OpenRGB-Installationen/-Dienste bleiben unberührt.
     /// </summary>
-    public bool StartOrRestartOpenRgb()
+    public bool StartOrRestartOpenRgb(bool force = false, bool elevated = false)
     {
-        if (IsServerRunning()) return true;
+        if (!force && IsServerRunning()) return true;
 
         KillManagedOpenRgbInstances();
         Thread.Sleep(800);
-        return TryLaunchOpenRgb();
+        return TryLaunchOpenRgb(elevated);
     }
 
     /// <summary>Beendet nur OpenRGB-Prozesse aus dem verwalteten Installationsordner.</summary>
@@ -664,17 +758,31 @@ public sealed class RgbService : IDisposable
         DevicesChanged?.Invoke();
     }
 
+    /// <summary>Ordnet die OpenRGB-Gerätetypen (RGBControllerInterface.h) zu.
+    /// Die Reihenfolge dort ist Teil der API und darf nicht verändert werden.</summary>
     private static RgbDeviceType MapType(int type) => type switch
     {
         0 => RgbDeviceType.Motherboard,
         1 => RgbDeviceType.Ram,
         2 => RgbDeviceType.Gpu,
-        3 => RgbDeviceType.Fan,
+        3 => RgbDeviceType.Fan,      // Cooler
         4 => RgbDeviceType.LedStrip,
         5 => RgbDeviceType.Keyboard,
         6 => RgbDeviceType.Mouse,
-        7 => RgbDeviceType.Mouse, // Mauspad
-        15 => RgbDeviceType.Fan,  // Gehäuse
+        7 => RgbDeviceType.Mouse,    // Mouse Mat
+        8 => RgbDeviceType.Headset,
+        9 => RgbDeviceType.Headset,  // Headset-Stand
+        10 => RgbDeviceType.Gamepad,
+        11 => RgbDeviceType.Light,
+        12 => RgbDeviceType.Speaker,
+        13 => RgbDeviceType.Other,   // Virtual
+        14 => RgbDeviceType.Other,   // Storage
+        15 => RgbDeviceType.Fan,     // Case / Gehäuse
+        16 => RgbDeviceType.Other,   // Microphone
+        17 => RgbDeviceType.Other,   // Accessory
+        18 => RgbDeviceType.Keyboard, // Keypad
+        19 => RgbDeviceType.Other,   // Laptop
+        20 => RgbDeviceType.Other,   // Monitor
         _ => RgbDeviceType.Other
     };
 
@@ -811,7 +919,11 @@ public enum RgbDeviceType
     Motherboard,
     Ram,
     LedStrip,
-    Other
+    Other,
+    Headset,
+    Light,
+    Speaker,
+    Gamepad
 }
 
 public sealed class RgbDevice

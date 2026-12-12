@@ -4,6 +4,8 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Http;
 using System.Net.NetworkInformation;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Input.Platform;
 using Avalonia.Media;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -111,6 +113,35 @@ public partial class InternetCheckerViewModel : ViewModelBase
 
     [ObservableProperty] private bool _showOfflineHint;
 
+    // ---------------------------------------------------------------
+    // DNS-/Netzwerk-Diagnose (läuft bei Fehlern automatisch)
+    // ---------------------------------------------------------------
+
+    public ObservableCollection<NetworkDiagnosticsCheck> DiagChecks { get; } = new();
+
+    [ObservableProperty] private bool _showDiagnostics;
+    [ObservableProperty] private bool _diagRunning;
+    [ObservableProperty] private string _diagProgressText = string.Empty;
+    [ObservableProperty] private string _diagVerdictTitle = string.Empty;
+    [ObservableProperty] private string _diagVerdictText = string.Empty;
+    [ObservableProperty] private string _diagVerdictColor = "#8B91AC";
+    [ObservableProperty] private string _diagTimestampText = string.Empty;
+    [ObservableProperty] private bool _diagIsElevated;
+    [ObservableProperty] private string _diagRawOutput = string.Empty;
+    [ObservableProperty] private bool _hasDiagRawOutput;
+    [ObservableProperty] private bool _showDiagRawOutput;
+    [ObservableProperty] private string _diagRawButtonText = "Rohausgabe anzeigen";
+    [ObservableProperty] private string _diagCopyStatus = string.Empty;
+    [ObservableProperty] private string _diagRecommendationsText = string.Empty;
+    [ObservableProperty] private bool _hasDiagRecommendations;
+    [ObservableProperty] private string _diagErrorText = string.Empty;
+
+    public string DiagModeText => DiagIsElevated
+        ? "Administrator-Diagnose"
+        : "Automatische DNS-Diagnose";
+
+    private DateTimeOffset _lastAutoDiagUtc = DateTimeOffset.MinValue;
+
     public bool CanUse => AppServices.Profile.IsPremium || AppServices.Profile.IsAdmin;
 
     /// <summary>Premium/Admin sehen den kompletten Verbindungspfad inkl. Verlauf.</summary>
@@ -147,6 +178,7 @@ public partial class InternetCheckerViewModel : ViewModelBase
     private void OnInternetChanged()
     {
         UpdateLiveValues();
+        MaybeAutoRunDiagnostics();
 
         // Der Verlauf wächst alle 15 Sekunden. Für das Diagramm reicht ein
         // Neuaufbau pro Minute; das hält die Oberfläche flüssig.
@@ -155,6 +187,21 @@ public partial class InternetCheckerViewModel : ViewModelBase
 
         _lastHistoryReload = DateTimeOffset.UtcNow;
         ReloadHistory();
+    }
+
+    /// <summary>Startet bei einer erkannten Störung automatisch eine DNS-Diagnose
+    /// (ohne UAC). Die Admin-Diagnose bleibt ein bewusster Klick des Nutzers.</summary>
+    private void MaybeAutoRunDiagnostics()
+    {
+        if (DiagRunning || IsTesting || AppServices.Internet.IsOnline)
+            return;
+
+        if ((DateTimeOffset.UtcNow - _lastAutoDiagUtc) < TimeSpan.FromMinutes(3) ||
+            !AppServices.NetDiag.CanAutoRun)
+            return;
+
+        _lastAutoDiagUtc = DateTimeOffset.UtcNow;
+        _ = RunDiagnosticsAsync(elevated: false, flushDns: false, automatic: true);
     }
 
     private void NotifyAccessChanged()
@@ -388,6 +435,125 @@ public partial class InternetCheckerViewModel : ViewModelBase
 
         AssessmentText = AppServices.Internet.GetOutageAssessment();
         ReloadHistory();
+
+        // Bei einem fehlgeschlagenen Test direkt die DNS-Diagnose anstoßen –
+        // ohne den Nutzer erst auf einen weiteren Button klicken zu lassen.
+        if (completed < total && !DiagRunning)
+            _ = RunDiagnosticsAsync(elevated: false, flushDns: false, automatic: true);
+    }
+
+    // ---------------------------------------------------------------
+    // DNS-/Netzwerk-Diagnose
+    // ---------------------------------------------------------------
+
+    [RelayCommand]
+    private Task RunDiagnostics() =>
+        RunDiagnosticsAsync(elevated: false, flushDns: false, automatic: false);
+
+    [RelayCommand]
+    private Task RunElevatedDiagnostics() =>
+        RunDiagnosticsAsync(elevated: true, flushDns: false, automatic: false);
+
+    [RelayCommand]
+    private Task RunElevatedDiagnosticsFlush() =>
+        RunDiagnosticsAsync(elevated: true, flushDns: true, automatic: false);
+
+    private async Task RunDiagnosticsAsync(bool elevated, bool flushDns, bool automatic)
+    {
+        if (DiagRunning)
+            return;
+
+        DiagRunning = true;
+        DiagErrorText = string.Empty;
+        DiagCopyStatus = string.Empty;
+        DiagProgressText = automatic
+            ? "Internet gestört – DNS-Diagnose läuft automatisch…"
+            : elevated
+                ? "Administrator-Diagnose läuft… (UAC bestätigen)"
+                : "DNS-Diagnose läuft…";
+
+        // Die Karte erscheint sofort, damit der Fortschritt auch bei der
+        // automatischen Diagnose sichtbar ist.
+        ShowDiagnostics = true;
+
+        try
+        {
+            var progress = new Progress<string>(text => DiagProgressText = text);
+            var result = await AppServices.NetDiag.RunAsync(
+                elevated, flushDns, progress);
+            ApplyDiagnosticsResult(result);
+        }
+        catch (Exception ex)
+        {
+            DiagErrorText = "Diagnose fehlgeschlagen: " + ex.Message;
+            DiagProgressText = string.Empty;
+            ShowDiagnostics = true;
+            LogService.Warn("DNS-/Netzwerk-Diagnose fehlgeschlagen.", ex);
+        }
+        finally
+        {
+            DiagRunning = false;
+        }
+    }
+
+    private void ApplyDiagnosticsResult(NetworkDiagnosticsResult result)
+    {
+        DiagChecks.Clear();
+        foreach (var check in result.Checks)
+            DiagChecks.Add(check);
+
+        DiagVerdictTitle = result.VerdictTitle;
+        DiagVerdictText = result.VerdictText;
+        DiagVerdictColor = result.VerdictColor;
+        DiagTimestampText = result.TimestampText;
+        DiagIsElevated = result.IsElevated;
+        DiagRawOutput = result.RawOutput;
+        HasDiagRawOutput = result.HasRawOutput;
+        ShowDiagRawOutput = false;
+        DiagRawButtonText = "Rohausgabe anzeigen";
+        DiagRecommendationsText = result.RecommendationsText;
+        HasDiagRecommendations = result.HasRecommendations;
+        DiagErrorText = string.Empty;
+        ShowDiagnostics = true;
+
+        OnPropertyChanged(nameof(DiagModeText));
+    }
+
+    [RelayCommand]
+    private void ToggleDiagRawOutput()
+    {
+        ShowDiagRawOutput = !ShowDiagRawOutput;
+        DiagRawButtonText = ShowDiagRawOutput
+            ? "Rohausgabe ausblenden"
+            : "Rohausgabe anzeigen";
+    }
+
+    [RelayCommand]
+    private async Task CopyDiagRawOutputAsync()
+    {
+        if (string.IsNullOrWhiteSpace(DiagRawOutput))
+            return;
+
+        try
+        {
+            if (Avalonia.Application.Current?.ApplicationLifetime is
+                IClassicDesktopStyleApplicationLifetime desktop)
+            {
+                var clipboard = desktop.MainWindow?.Clipboard;
+                if (clipboard is not null)
+                {
+                    await clipboard.SetTextAsync(DiagRawOutput);
+                    DiagCopyStatus = "In die Zwischenablage kopiert.";
+                    return;
+                }
+            }
+
+            DiagCopyStatus = "Zwischenablage nicht verfügbar.";
+        }
+        catch (Exception ex)
+        {
+            DiagCopyStatus = "Kopieren fehlgeschlagen: " + ex.Message;
+        }
     }
 
     private static NetworkInterface? GetActiveAdapter()

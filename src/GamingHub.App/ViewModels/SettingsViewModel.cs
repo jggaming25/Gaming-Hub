@@ -168,6 +168,162 @@ public partial class SettingsViewModel : ViewModelBase
         set { AppServices.Settings.Settings.NotificationSoundEnabled = value; AppServices.Settings.Save(); OnPropertyChanged(); }
     }
 
+    // ---------------- Spiele & Spielzeit ----------------
+
+    public bool GameStartToastEnabled
+    {
+        get => AppServices.Settings.Settings.GameStartToastEnabled;
+        set { AppServices.Settings.Settings.GameStartToastEnabled = value; AppServices.Settings.Save(); OnPropertyChanged(); }
+    }
+
+    public bool ShowSessionTimer
+    {
+        get => AppServices.Settings.Settings.ShowSessionTimer;
+        set { AppServices.Settings.Settings.ShowSessionTimer = value; AppServices.Settings.Save(); OnPropertyChanged(); }
+    }
+
+    /// <summary>Wochenziel in Stunden (0 = kein Ziel).</summary>
+    public decimal? WeeklyGoalHours
+    {
+        get => AppServices.Settings.Settings.WeeklyPlaytimeGoalMinutes / 60m;
+        set
+        {
+            int hours = (int)Math.Clamp(value ?? 0, 0, 168);
+            AppServices.Settings.Settings.WeeklyPlaytimeGoalMinutes = hours * 60;
+            AppServices.Settings.Save();
+            OnPropertyChanged();
+        }
+    }
+
+    // ---------------- Gaming Mode ----------------
+
+    public bool GamingModeEnabled
+    {
+        get => AppServices.Settings.Settings.GamingModeEnabled;
+        set
+        {
+            AppServices.Settings.Settings.GamingModeEnabled = value;
+            AppServices.Settings.Save();
+            AppServices.GamingMode.RefreshFromSettings();
+            OnPropertyChanged();
+        }
+    }
+
+    public bool GamingModeAuto
+    {
+        get => AppServices.Settings.Settings.GamingModeAuto;
+        set
+        {
+            AppServices.Settings.Settings.GamingModeAuto = value;
+            AppServices.Settings.Save();
+            AppServices.GamingMode.RefreshFromSettings();
+            OnPropertyChanged();
+        }
+    }
+
+    public bool GamingModeMuteNotifications
+    {
+        get => AppServices.Settings.Settings.GamingModeMuteNotifications;
+        set { AppServices.Settings.Settings.GamingModeMuteNotifications = value; AppServices.Settings.Save(); OnPropertyChanged(); }
+    }
+
+    public bool GamingModeHighPerformance
+    {
+        get => AppServices.Settings.Settings.GamingModeHighPerformance;
+        set { AppServices.Settings.Settings.GamingModeHighPerformance = value; AppServices.Settings.Save(); OnPropertyChanged(); }
+    }
+
+    public bool GamingModeCloseBackgroundApps
+    {
+        get => AppServices.Settings.Settings.GamingModeCloseBackgroundApps;
+        set { AppServices.Settings.Settings.GamingModeCloseBackgroundApps = value; AppServices.Settings.Save(); OnPropertyChanged(); }
+    }
+
+    public string GamingModeCloseProcessesText
+    {
+        get => string.Join(", ", AppServices.Settings.Settings.GamingModeCloseProcesses);
+        set
+        {
+            AppServices.Settings.Settings.GamingModeCloseProcesses = value
+                .Split(new[] { ',', ';', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(p => p.Trim())
+                .Where(p => p.Length > 0)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            AppServices.Settings.Save();
+            OnPropertyChanged();
+        }
+    }
+
+    // ---------------- Discord Rich Presence ----------------
+
+    public bool DiscordPresenceEnabled
+    {
+        get => AppServices.Settings.Settings.DiscordPresenceEnabled;
+        set
+        {
+            AppServices.Settings.Settings.DiscordPresenceEnabled = value;
+            AppServices.Settings.Save();
+            AppServices.Discord.RefreshConfiguration();
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(DiscordStatusText));
+        }
+    }
+
+    public string DiscordClientId
+    {
+        get => AppServices.Settings.Settings.DiscordClientId ?? string.Empty;
+        set
+        {
+            AppServices.Settings.Settings.DiscordClientId = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+            AppServices.Settings.Save();
+            AppServices.Discord.RefreshConfiguration();
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(DiscordStatusText));
+        }
+    }
+
+    public string DiscordStatusText => AppServices.Discord.StatusText;
+
+    // ---------------- Einstellungen exportieren / importieren ----------------
+
+    [ObservableProperty] private string _settingsTransferStatus = string.Empty;
+
+    public string ExportSettingsTo(string path)
+    {
+        try
+        {
+            AppServices.Settings.ExportTo(path);
+            SettingsTransferStatus = "Einstellungen wurden exportiert.";
+        }
+        catch (Exception ex)
+        {
+            SettingsTransferStatus = "Export fehlgeschlagen: " + ex.Message;
+        }
+        return SettingsTransferStatus;
+    }
+
+    public string ImportSettingsFrom(string path)
+    {
+        var (ok, error) = AppServices.Settings.ImportFrom(path);
+        if (!ok)
+        {
+            SettingsTransferStatus = "Import fehlgeschlagen: " + error;
+            return SettingsTransferStatus;
+        }
+
+        if (Application.Current is { } app)
+            app.RequestedThemeVariant = AppServices.Settings.Settings.ThemeVariant == "Light"
+                ? ThemeVariant.Light
+                : ThemeVariant.Dark;
+
+        AppServices.GamingMode.RefreshFromSettings();
+        AppServices.Discord.RefreshConfiguration();
+        SettingsTransferStatus = "Einstellungen wurden importiert. Einige Änderungen greifen nach einem Neustart.";
+        OnPropertyChanged(string.Empty);
+        return SettingsTransferStatus;
+    }
+
     public string NotificationStatusText => AppServices.Notifications.NativeStatus;
     public bool HasNotificationProblem => AppServices.Notifications.HasNotificationProblem;
     public string NotificationProblemText => AppServices.Notifications.NotificationProblem;
@@ -232,6 +388,8 @@ public partial class SettingsViewModel : ViewModelBase
         UpdateAdminState();
         AppServices.Profile.Changed += () => Dispatcher.UIThread.Post(UpdateAdminState);
         AppServices.Notifications.RefreshNativeStatus();
+        AppServices.Discord.Changed += () =>
+            Dispatcher.UIThread.Post(() => OnPropertyChanged(nameof(DiscordStatusText)));
         OnPropertyChanged(nameof(NotificationStatusText));
         _ = LoadFlagsAsync();
     }

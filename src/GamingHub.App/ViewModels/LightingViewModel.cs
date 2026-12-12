@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -29,10 +30,13 @@ public partial class LightingViewModel : ViewModelBase
     [ObservableProperty] private string _selectedEffect = "static";
     [ObservableProperty] private int _effectSpeed = 50;
     [ObservableProperty] private string _newProfileName = "";
-    [ObservableProperty] private string _statusText = "OpenRGB wird gesucht…";
+    [ObservableProperty] private string _statusText = string.Empty;
     [ObservableProperty] private bool _isConnected;
     [ObservableProperty] private bool _hasDevices;
     [ObservableProperty] private bool _openRgbNotRunning;
+    [ObservableProperty] private bool _isRescanning;
+    [ObservableProperty] private bool _showVendorWarning;
+    [ObservableProperty] private string _vendorWarningText = string.Empty;
     [ObservableProperty] private byte _colorR = 255;
     [ObservableProperty] private byte _colorG;
     [ObservableProperty] private byte _colorB;
@@ -46,6 +50,31 @@ public partial class LightingViewModel : ViewModelBase
     [ObservableProperty] private int _alternateSeconds = 10;
     private bool _syncingColor;
     private bool _syncingHex;
+    private DateTimeOffset _lastVendorCheckUtc = DateTimeOffset.MinValue;
+
+    /// <summary>Bekannte Hersteller-Programme, die RGB-Geräte exklusiv belegen
+    /// und damit die OpenRGB-Erkennung verhindern können.</summary>
+    private static readonly (string Process, string Name)[] VendorProcesses =
+    {
+        ("iCUE", "Corsair iCUE"),
+        ("Corsair.Service", "Corsair Service"),
+        ("LightingService", "ASUS Aura / Lighting Service"),
+        ("ArmouryCrate.UserSessionHelper", "ASUS Armoury Crate"),
+        ("ArmouryCrate.Service", "ASUS Armoury Crate"),
+        ("MSI Mystic Light", "MSI Mystic Light"),
+        ("MysticLight", "MSI Mystic Light"),
+        ("Razer Synapse", "Razer Synapse"),
+        ("RazerAppEngine", "Razer Synapse"),
+        ("Razer Central", "Razer Central"),
+        ("LGHUB", "Logitech G HUB"),
+        ("LogiLed", "Logitech Gaming Software"),
+        ("RGBFusion", "Gigabyte RGB Fusion"),
+        ("RGBFusion2", "Gigabyte RGB Fusion"),
+        ("NZXT CAM", "NZXT CAM"),
+        ("SteelSeriesGG", "SteelSeries GG"),
+        ("SteelSeriesEngine3", "SteelSeries Engine"),
+        ("SignalRgb", "SignalRGB")
+    };
 
     public string ColorHex => SelectedColor.ToHex();
     public string SecondaryColorHex => SecondaryColor.ToHex();
@@ -210,9 +239,73 @@ public partial class LightingViewModel : ViewModelBase
 
     public bool CanControl => SelectedDevice != null && IsConnected;
 
+    /// <summary>Kurze Zusammenfassung der erkannten Geräte nach Typ.</summary>
+    public string DeviceSummary
+    {
+        get
+        {
+            if (Devices.Count == 0)
+                return "Keine RGB-Geräte erkannt.";
+
+            var byType = Devices
+                .GroupBy(d => d.Type)
+                .Select(g => $"{g.Count()}× {g.Key}");
+            return $"{Devices.Count} Gerät(e): " + string.Join(" · ", byType);
+        }
+    }
+
+    public bool ShowStartActions => !IsConnected;
+    public bool ShowConnectedActions => IsConnected;
+    public bool ShowDeviceSetup => !IsConnected || !HasDevices;
+    public bool ShowSetupHint => ShowDeviceSetup && !ShowVendorWarning;
+    public bool CanRescan => IsConnected && !IsRescanning;
+
     private static bool HasAccess =>
         AppServices.Profile?.IsAdmin == true ||
         (AppServices.Premium.IsPremium && !AppServices.Premium.IsPremiumBanned);
+
+    partial void OnIsConnectedChanged(bool value) => NotifyDeviceStateChanged();
+    partial void OnHasDevicesChanged(bool value) => NotifyDeviceStateChanged();
+    partial void OnIsRescanningChanged(bool value) => OnPropertyChanged(nameof(CanRescan));
+    partial void OnShowVendorWarningChanged(bool value) => OnPropertyChanged(nameof(ShowSetupHint));
+
+    private void NotifyDeviceStateChanged()
+    {
+        OnPropertyChanged(nameof(DeviceSummary));
+        OnPropertyChanged(nameof(ShowStartActions));
+        OnPropertyChanged(nameof(ShowConnectedActions));
+        OnPropertyChanged(nameof(ShowDeviceSetup));
+        OnPropertyChanged(nameof(ShowSetupHint));
+        OnPropertyChanged(nameof(CanRescan));
+        OnPropertyChanged(nameof(CanControl));
+    }
+
+    /// <summary>Erkennt laufende Hersteller-Software, die RGB-Geräte blockieren
+    /// kann. Wird gedrosselt, damit der 5-Sekunden-Refresh nicht ständig
+    /// Prozesslisten abfragt.</summary>
+    private void RefreshVendorSoftware(bool force = false)
+    {
+        if (!force && (DateTimeOffset.UtcNow - _lastVendorCheckUtc).TotalSeconds < 30)
+            return;
+        _lastVendorCheckUtc = DateTimeOffset.UtcNow;
+
+        var found = new List<string>();
+        foreach (var (process, name) in VendorProcesses)
+        {
+            try
+            {
+                if (Process.GetProcessesByName(process).Length > 0 && !found.Contains(name))
+                    found.Add(name);
+            }
+            catch
+            {
+                // Prozessabfrage darf die UI nicht stören.
+            }
+        }
+
+        ShowVendorWarning = found.Count > 0;
+        VendorWarningText = found.Count > 0 ? string.Join(", ", found) : string.Empty;
+    }
 
     public LightingViewModel()
     {
@@ -222,6 +315,7 @@ public partial class LightingViewModel : ViewModelBase
 
         FillEffects(null);
         OnProfilesChanged();
+        RefreshVendorSoftware(force: true);
 
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
         timer.Tick += (_, _) => Refresh();
@@ -230,6 +324,8 @@ public partial class LightingViewModel : ViewModelBase
         // OpenRGB automatisch mit der App einrichten (nur mit aktivem Premium).
         if (HasAccess)
             Activate();
+        else
+            StatusText = "Premium erforderlich – RGB-Steuerung ist nur mit aktivem Premium nutzbar.";
     }
 
     /// <summary>Wird aufgerufen, sobald der Beleuchtungs-Tab geöffnet wird.</summary>
@@ -304,6 +400,7 @@ public partial class LightingViewModel : ViewModelBase
         }
 
         HasDevices = Devices.Count > 0;
+        NotifyDeviceStateChanged();
 
         var match = selectedId is null
             ? null
@@ -346,8 +443,11 @@ public partial class LightingViewModel : ViewModelBase
         _refreshing = true;
         try
         {
+            RefreshVendorSoftware();
+
             IsConnected = AppServices.Rgb.IsConnected;
             HasDevices = Devices.Count > 0;
+            NotifyDeviceStateChanged();
 
             // IsServerRunning() ist eine blockierende TCP-Prüfung → im Hintergrund.
             bool serverRunning = IsConnected || await Task.Run(() => RgbService.IsServerRunning());
@@ -359,7 +459,8 @@ public partial class LightingViewModel : ViewModelBase
                 if (await AppServices.Rgb.ConnectAsync(launchIfMissing: false))
                 {
                     IsConnected = true;
-                    HasDevices = Devices.Count > 0;
+                    HasDevices = AppServices.Rgb.Devices.Count > 0;
+                    NotifyDeviceStateChanged();
                 }
             }
 
@@ -393,11 +494,12 @@ public partial class LightingViewModel : ViewModelBase
     {
         var ok = await AppServices.Rgb.ConnectAsync(launchIfMissing: false);
         IsConnected = ok;
-        HasDevices = Devices.Count > 0;
+        HasDevices = AppServices.Rgb.Devices.Count > 0;
+        NotifyDeviceStateChanged();
         OpenRgbNotRunning = !ok && !await Task.Run(() => RgbService.IsServerRunning());
 
         if (ok)
-            StatusText = $"Verbunden mit OpenRGB · {Devices.Count} Gerät(e)";
+            StatusText = $"Verbunden mit OpenRGB · {AppServices.Rgb.Devices.Count} Gerät(e)";
         else if (!AppServices.Rgb.IsOpenRgbInstalled)
             StatusText = "OpenRGB ist noch nicht installiert – wird beim Öffnen dieses Tabs automatisch eingerichtet.";
         else
@@ -626,10 +728,11 @@ public partial class LightingViewModel : ViewModelBase
             StatusText = "Verbinde mit OpenRGB…";
             var ok = await AppServices.Rgb.ConnectAsync();
             IsConnected = ok;
-            HasDevices = Devices.Count > 0;
+            HasDevices = AppServices.Rgb.Devices.Count > 0;
+            NotifyDeviceStateChanged();
             OpenRgbNotRunning = !ok && !await Task.Run(() => RgbService.IsServerRunning());
             StatusText = ok
-                ? $"Verbunden mit OpenRGB · {Devices.Count} Gerät(e)"
+                ? $"Verbunden mit OpenRGB · {AppServices.Rgb.Devices.Count} Gerät(e)"
                 : "OpenRGB nicht erreichbar. Bitte „OpenRGB starten“ wählen oder manuell starten.";
         }
         finally
@@ -672,6 +775,90 @@ public partial class LightingViewModel : ViewModelBase
         }
 
         await ConnectAsync();
+    }
+
+    [RelayCommand]
+    private Task RestartOpenRgbAsync() => RestartOpenRgbCoreAsync(elevated: false);
+
+    [RelayCommand]
+    private Task RestartOpenRgbAdminAsync() => RestartOpenRgbCoreAsync(elevated: true);
+
+    private async Task RestartOpenRgbCoreAsync(bool elevated)
+    {
+        if (_busy) return;
+        _busy = true;
+        try
+        {
+            StatusText = elevated
+                ? "OpenRGB wird als Administrator gestartet… (UAC bestätigen)"
+                : "OpenRGB wird neu gestartet…";
+
+            if (!AppServices.Rgb.IsOpenRgbInstalled)
+            {
+                var progress = new Progress<string>(s => StatusText = s);
+                if (!await AppServices.Rgb.EnsureOpenRgbInstalledAsync(progress))
+                {
+                    StatusText = "OpenRGB konnte nicht installiert werden. Bitte manuell installieren: openrgb.org";
+                    return;
+                }
+            }
+
+            // Beim Admin-Start die verwaltete Instanz bewusst beenden, damit
+            // OpenRGB mit den zusätzlichen Rechten neu startet.
+            var started = AppServices.Rgb.StartOrRestartOpenRgb(force: true, elevated: elevated);
+            if (!started)
+            {
+                StatusText = elevated
+                    ? "Administrator-Start wurde abgebrochen oder ist fehlgeschlagen."
+                    : "OpenRGB konnte nicht gestartet werden.";
+                return;
+            }
+
+            for (var i = 0; i < 16; i++)
+            {
+                await Task.Delay(1000);
+                if (await Task.Run(() => RgbService.IsServerRunning())) break;
+            }
+        }
+        finally
+        {
+            _busy = false;
+        }
+
+        await ConnectAsync();
+        if (IsConnected)
+            await RescanDevicesAsync();
+    }
+
+    [RelayCommand]
+    private async Task RescanDevicesAsync()
+    {
+        if (IsRescanning) return;
+
+        if (!AppServices.Rgb.IsConnected)
+            await ConnectAsync();
+
+        if (!IsConnected)
+            return;
+
+        IsRescanning = true;
+        StatusText = "Geräte werden neu gesucht… (kann einige Sekunden dauern)";
+        try
+        {
+            var ok = await AppServices.Rgb.RescanDevicesAsync();
+            HasDevices = AppServices.Rgb.Devices.Count > 0;
+            NotifyDeviceStateChanged();
+
+            StatusText = ok
+                ? HasDevices
+                    ? $"Neu gesucht · {DeviceSummary}"
+                    : "Neu gesucht – es wurden keine RGB-Geräte gefunden."
+                : "Gerätesuche fehlgeschlagen – ist OpenRGB noch verbunden?";
+        }
+        finally
+        {
+            IsRescanning = false;
+        }
     }
 
     [RelayCommand]

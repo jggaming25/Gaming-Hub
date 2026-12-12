@@ -49,6 +49,21 @@ public sealed partial class ProcessRow : ObservableObject
 
 public sealed record NetworkRow(string Name, string DownloadText, string UploadText);
 
+/// <summary>Aufbereitete Datenträger-Zeile für die Hardware-Gesundheit.</summary>
+public sealed class DiskHealthRow
+{
+    public string Name { get; init; } = string.Empty;
+    public string MediaType { get; init; } = string.Empty;
+    public string Health { get; init; } = string.Empty;
+    public string SizeDisplay { get; init; } = string.Empty;
+    public string TemperatureDisplay { get; init; } = "–";
+    public string WearDisplay { get; init; } = "–";
+    public string PowerOnDisplay { get; init; } = "–";
+    public bool IsHealthy => string.IsNullOrWhiteSpace(Health) ||
+                             Health.Contains("Healthy", StringComparison.OrdinalIgnoreCase) ||
+                             Health.Contains("Gesund", StringComparison.OrdinalIgnoreCase);
+}
+
 /// <summary>Eine Quelle der Web-Recherche. Der Auszug wird nur angezeigt,
 /// wenn er nicht ohnehin schon in der Zusammenfassung steht.</summary>
 public sealed class WebSourceRow
@@ -62,6 +77,14 @@ public sealed class WebSourceRow
 public partial class ResourcesViewModel : ViewModelBase
 {
     private readonly DispatcherTimer _timer;
+    private readonly DispatcherTimer _healthTimer;
+    private bool _samplingHealth;
+
+    [ObservableProperty] private string _cpuTempDisplay = "–";
+    [ObservableProperty] private string _gpuTempDisplay = "–";
+    [ObservableProperty] private string _healthStatusText = string.Empty;
+    [ObservableProperty] private bool _hasDisks;
+    public ObservableCollection<DiskHealthRow> Disks { get; } = new();
 
     [ObservableProperty] private string _cpuName = "…";
     [ObservableProperty] private string _gpuName = "…";
@@ -201,6 +224,12 @@ public partial class ResourcesViewModel : ViewModelBase
         _timer.Tick += (_, _) => Update();
         _timer.Start();
         Update();
+
+        _healthTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        _healthTimer.Tick += (_, _) => UpdateHealth();
+        _healthTimer.Start();
+        _ = LoadHardwareHealthAsync();
+
         _ = LoadFlagsAsync();
 
         UpdateHistoryRetention();
@@ -451,6 +480,58 @@ public partial class ResourcesViewModel : ViewModelBase
 
         _lastProcesses = s.Processes;
         RebuildProcessItems();
+    }
+
+    private async void UpdateHealth() => await LoadHardwareHealthAsync();
+
+    private async Task LoadHardwareHealthAsync()
+    {
+        if (_samplingHealth)
+            return;
+
+        _samplingHealth = true;
+        try
+        {
+            var snapshot = await Task.Run(AppServices.HardwareHealth.Sample);
+            ApplyHealth(snapshot);
+        }
+        catch
+        {
+            // Sensoren sind optional – beim nächsten Tick erneut versuchen.
+        }
+        finally
+        {
+            _samplingHealth = false;
+        }
+    }
+
+    private void ApplyHealth(HardwareHealthSnapshot snapshot)
+    {
+        CpuTempDisplay = snapshot.CpuTemperatureCelsius is { } cpu
+            ? $"{cpu:0} °C"
+            : "n. v.";
+        GpuTempDisplay = snapshot.GpuTemperatureCelsius is { } gpu
+            ? $"{gpu:0} °C"
+            : "n. v.";
+        HealthStatusText = snapshot.SensorStatus;
+
+        Disks.Clear();
+        foreach (var disk in snapshot.Disks)
+        {
+            Disks.Add(new DiskHealthRow
+            {
+                Name = disk.Name,
+                MediaType = string.IsNullOrWhiteSpace(disk.MediaType) ? "Datenträger" : disk.MediaType,
+                Health = string.IsNullOrWhiteSpace(disk.Health) ? "Unbekannt" : disk.Health,
+                SizeDisplay = disk.SizeBytes > 0 ? Format.Bytes(disk.SizeBytes) : "–",
+                TemperatureDisplay = disk.TemperatureCelsius is { } temp
+                    ? $"{temp:0} °C"
+                    : "–",
+                WearDisplay = disk.WearPercent is { } wear ? $"{wear} %" : "–",
+                PowerOnDisplay = disk.PowerOnHours is { } hours ? $"{hours:N0} h" : "–"
+            });
+        }
+        HasDisks = Disks.Count > 0;
     }
 
     /// <summary>Baut die Prozessliste anhand der gewählten Sortierung neu auf.

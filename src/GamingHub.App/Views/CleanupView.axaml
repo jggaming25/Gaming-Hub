@@ -8,32 +8,94 @@
              x:DataType="vm:CleanupViewModel">
 
     <Grid RowDefinitions="Auto,Auto,Auto,*" Margin="12">
-        <StackPanel Grid.Row="0" Spacing="2" Margin="0,0,0,12">
-            <TextBlock Text="Disk Cleanup" Classes="h1" />
-            <TextBlock Text="{Binding StatusText}" Classes="muted" FontSize="12" />
-        </StackPanel>
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
+            <StackPanel Grid.Column="0" Spacing="3">
+                <TextBlock Text="AUFRÄUMEN" Classes="eyebrow" />
+                <TextBlock Text="Disk Cleanup" Classes="page-title" />
+                <TextBlock Text="{Binding StatusText}" Classes="muted" FontSize="12"
+                           TextWrapping="Wrap" IsVisible="{Binding IsDuplicateMode}" />
+                <TextBlock Text="{Binding LargeStatusText}" Classes="muted" FontSize="12"
+                           TextWrapping="Wrap" IsVisible="{Binding IsLargeFileMode}" />
+            </StackPanel>
+
+            <Border Grid.Column="1" Background="#0B0F1E" BorderBrush="#1FFFFFFF" BorderThickness="1"
+                    CornerRadius="14" Padding="6" VerticalAlignment="Center">
+                <ListBox Classes="pills" ItemsSource="{Binding CleanupModes}"
+                         SelectedItem="{Binding SelectedMode, Mode=TwoWay}">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding}" FontSize="12" />
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Border>
+        </Grid>
 
         <Border Grid.Row="1" Classes="card" Margin="0,0,0,12">
-            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
-                <StackPanel Grid.Row="0" Grid.Column="0" Spacing="5">
+            <Grid ColumnDefinitions="*,250" ColumnSpacing="16">
+                <StackPanel Grid.Column="0" Spacing="8">
                     <TextBlock Text="Suchordner" FontWeight="SemiBold" />
+
                     <ItemsControl ItemsSource="{Binding ScanPaths}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2">
-                                    <TextBlock Text="{Binding}" FontSize="12" VerticalAlignment="Center" />
-                                    <Button Content="Entfernen" FontSize="11" Padding="6,2" Click="RemoveRootClick" />
-                                </StackPanel>
+                                <Border Background="#0B0F1E" CornerRadius="8" Padding="10,6" Margin="0,2">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Grid.Column="0" Text="{Binding}" FontSize="12"
+                                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                        <Button Grid.Column="1" Content="✕" FontSize="10" Padding="6,2"
+                                                Classes="icon" Click="RemoveRootClick" ToolTip.Tip="Ordner entfernen" />
+                                    </Grid>
+                                </Border>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+
+                    <Border Classes="divider" Margin="0,4" />
+
+                    <WrapPanel>
+                        <Button Content="Duplikate prüfen" Command="{Binding ScanCommand}" Classes="accent"
+                                Margin="0,0,6,6" IsVisible="{Binding IsDuplicateMode}" />
+                        <Button Content="Große Dateien suchen" Command="{Binding ScanCommand}" Classes="accent"
+                                Margin="0,0,6,6" IsVisible="{Binding IsLargeFileMode}" />
+                        <Button Content="Abbrechen" Command="{Binding CancelCommand}" Classes="ghost" Margin="0,0,6,6" />
+                        <Button Content="Scan löschen" Command="{Binding ClearScanCommand}" Classes="ghost" Margin="0,0,6,6" />
+
+                        <Button Content="Alle auswählen (je 1 Original bleibt)" Command="{Binding SelectAllGroupsCommand}"
+                                Classes="ghost" Margin="0,0,6,6" IsVisible="{Binding IsDuplicateMode}" />
+                        <Button Content="Auswahl aufheben" Command="{Binding DeselectAllGroupsCommand}"
+                                Classes="ghost" Margin="0,0,6,6" IsVisible="{Binding IsDuplicateMode}" />
+                        <Button Content="Ausgewählte löschen" Command="{Binding DeleteSelectedCommand}"
+                                Classes="danger" Margin="0,0,6,6" IsVisible="{Binding IsDuplicateMode}" />
+                        <Button Content="Full Auto Clean" Command="{Binding FullAutoCleanCommand}"
+                                Classes="accent" Margin="0,0,6,6" IsVisible="{Binding IsDuplicateMode}" />
+                        <Button Content="Bericht exportieren…" Click="ExportReportClick"
+                                Classes="ghost" Margin="0,0,6,6" IsVisible="{Binding IsDuplicateMode}" />
+
+                        <Button Content="Alle auswählen" Command="{Binding SelectAllLargeFilesCommand}"
+                                Classes="ghost" Margin="0,0,6,6" IsVisible="{Binding IsLargeFileMode}" />
+                        <Button Content="Auswahl aufheben" Command="{Binding DeselectAllLargeFilesCommand}"
+                                Classes="ghost" Margin="0,0,6,6" IsVisible="{Binding IsLargeFileMode}" />
+                        <Button Content="Ausgewählte löschen" Command="{Binding DeleteSelectedLargeFilesCommand}"
+                                Classes="danger" Margin="0,0,6,6" IsVisible="{Binding IsLargeFileMode}" />
+                    </WrapPanel>
+
+                    <TextBlock Text="Hinweis: Je nach Datenmenge dauert die Duplikat-Prüfung einige Minuten – bei ca. 2 TB Festplatten rund 15–20 Minuten."
+                               Classes="muted" FontSize="11" TextWrapping="Wrap" IsVisible="{Binding IsDuplicateMode}" />
+                    <TextBlock Text="Es werden nur Dateien vorgeschlagen, die älter als die gewählte Altersgrenze sind. Systemordner werden übersprungen."
+                               Classes="muted" FontSize="11" TextWrapping="Wrap" IsVisible="{Binding IsLargeFileMode}" />
                 </StackPanel>
 
-                <StackPanel Grid.Row="0" Grid.Column="1" Spacing="8" Width="220">
-                    <Button Content="Ordner hinzufügen…" HorizontalAlignment="Stretch" Click="AddFolderClick" />
+                <StackPanel Grid.Column="1" Spacing="8">
+                    <Button Content="＋ Ordner hinzufügen…" HorizontalAlignment="Stretch" Click="AddFolderClick" Classes="accent" />
 
                     <TextBlock Text="Laufwerke auswählen" FontWeight="SemiBold" FontSize="12" Margin="0,4,0,0" />
-                    <ScrollViewer MaxHeight="130" VerticalScrollBarVisibility="Auto">
+                    <ScrollViewer MaxHeight="120" VerticalScrollBarVisibility="Auto">
                         <ItemsControl ItemsSource="{Binding Drives}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="vm:DriveScanOption">
@@ -43,44 +105,47 @@
                         </ItemsControl>
                     </ScrollViewer>
                     <Button Content="Gewählte Laufwerke übernehmen" HorizontalAlignment="Stretch"
-                            Command="{Binding AddSelectedDrivesCommand}" FontSize="11" />
+                            Command="{Binding AddSelectedDrivesCommand}" FontSize="11" Classes="ghost" />
+
+                    <Border Classes="divider" Margin="0,2" />
+
+                    <StackPanel Spacing="6" IsVisible="{Binding IsLargeFileMode}">
+                        <TextBlock Text="Mindestgröße" FontSize="11" FontWeight="SemiBold" />
+                        <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding LargeFileSizeOptions}"
+                                  SelectedItem="{Binding SelectedLargeFileSize, Mode=TwoWay}" FontSize="12" />
+                        <TextBlock Text="Mindestalter" FontSize="11" FontWeight="SemiBold" />
+                        <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding LargeFileAgeOptions}"
+                                  SelectedItem="{Binding SelectedLargeFileAge, Mode=TwoWay}" FontSize="12" />
+                    </StackPanel>
 
                     <CheckBox Content="In Papierkorb (sicher)" IsChecked="{Binding UseRecycleBin, Mode=TwoWay}" FontSize="12" />
-                    <TextBlock Text="Deaktiviert: Dateien werden endgültig gelöscht und können nicht wiederhergestellt werden."
-                               Classes="muted" FontSize="10" TextWrapping="Wrap" />
-                </StackPanel>
-
-                <StackPanel Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Margin="0,12,0,0">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button Content="Prüfung starten" Command="{Binding ScanCommand}" Classes="accent" />
-                        <Button Content="Abbrechen" Command="{Binding CancelCommand}" />
-                        <Button Content="Scan löschen" Command="{Binding ClearScanCommand}" />
-                        <Button Content="Alle Dateien auswählen (je 1 Original bleibt)"
-                                Command="{Binding SelectAllGroupsCommand}" />
-                        <Button Content="Auswahl aufheben" Command="{Binding DeselectAllGroupsCommand}" />
-                        <Button Content="Ausgewählte löschen" Command="{Binding DeleteSelectedCommand}" />
-                        <Button Content="Full Auto Clean" Command="{Binding FullAutoCleanCommand}" Classes="accent" />
-                        <Button Content="Bericht exportieren…" Click="ExportReportClick" />
-                    </StackPanel>
-                    <TextBlock Text="Hinweis: Je nach Datenmenge dauert die Prüfung einige Minuten – bei ca. 2 TB Festplatten rund 15–20 Minuten."
-                               Classes="muted" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0" />
+                    <TextBlock Text="Achtung: Deaktiviert werden Dateien endgültig gelöscht und können nicht wiederhergestellt werden."
+                               Classes="muted" FontSize="10" TextWrapping="Wrap"
+                               IsVisible="{Binding !UseRecycleBin}" />
                 </StackPanel>
             </Grid>
         </Border>
 
-        <Grid Grid.Row="2" ColumnDefinitions="*,*,*" Margin="0,0,0,12">
-            <Border Grid.Column="0" Classes="card" Margin="0,0,10,0">
-                <StackPanel><TextBlock Text="Gruppen" Classes="muted" FontSize="11" /><TextBlock Text="{Binding GroupsCount}" FontSize="22" FontWeight="Bold" /></StackPanel>
+        <!-- Statistik: Duplikate -->
+        <Grid Grid.Row="2" ColumnDefinitions="*,*,*" Margin="0,0,0,12" IsVisible="{Binding IsDuplicateMode}">
+            <Border Grid.Column="0" Classes="stat-tile" Margin="0,0,10,0">
+                <StackPanel>
+                    <TextBlock Text="Gruppen" Classes="muted" FontSize="11" />
+                    <TextBlock Text="{Binding GroupsCount}" FontSize="22" FontWeight="Bold" />
+                </StackPanel>
             </Border>
-            <Border Grid.Column="1" Classes="card" Margin="0,0,10,0">
-                <StackPanel><TextBlock Text="Freigebbar" Classes="muted" FontSize="11" /><TextBlock Text="{Binding WastedDisplay}" FontSize="22" FontWeight="Bold" /></StackPanel>
+            <Border Grid.Column="1" Classes="stat-tile" Margin="0,0,10,0">
+                <StackPanel>
+                    <TextBlock Text="Freigebbar" Classes="muted" FontSize="11" />
+                    <TextBlock Text="{Binding WastedDisplay}" FontSize="22" FontWeight="Bold" Foreground="#A855F7" />
+                </StackPanel>
             </Border>
-            <Border Grid.Column="2" Classes="card">
+            <Border Grid.Column="2" Classes="stat-tile">
                 <StackPanel Spacing="6">
                     <TextBlock Text="Status" Classes="muted" FontSize="11" />
                     <TextBlock Text="{Binding ProgressPhase}" FontSize="12" TextWrapping="Wrap" />
                     <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding IsScanning}">
-                        <ProgressBar Minimum="0" Maximum="100" Value="{Binding ScanPercent}" Width="150" Height="8" VerticalAlignment="Center" />
+                        <ProgressBar Minimum="0" Maximum="100" Value="{Binding ScanPercent}" Width="130" Height="8" VerticalAlignment="Center" />
                         <TextBlock Text="{Binding ScanPercent, StringFormat='{}{0} %'}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
                         <TextBlock Text="{Binding ElapsedDisplay}" FontSize="12" Classes="muted" VerticalAlignment="Center" />
                         <TextBlock Text="{Binding EtaDisplay}" FontSize="12" Foreground="#22D3EE" VerticalAlignment="Center" />
@@ -90,46 +155,105 @@
             </Border>
         </Grid>
 
+        <!-- Statistik: Große Dateien -->
+        <Grid Grid.Row="2" ColumnDefinitions="*,*,*" Margin="0,0,0,12" IsVisible="{Binding IsLargeFileMode}">
+            <Border Grid.Column="0" Classes="stat-tile" Margin="0,0,10,0">
+                <StackPanel>
+                    <TextBlock Text="Treffer" Classes="muted" FontSize="11" />
+                    <TextBlock Text="{Binding LargeFileCount}" FontSize="22" FontWeight="Bold" />
+                </StackPanel>
+            </Border>
+            <Border Grid.Column="1" Classes="stat-tile" Margin="0,0,10,0">
+                <StackPanel>
+                    <TextBlock Text="Gesamtgröße" Classes="muted" FontSize="11" />
+                    <TextBlock Text="{Binding LargeFileTotalDisplay}" FontSize="22" FontWeight="Bold" Foreground="#A855F7" />
+                </StackPanel>
+            </Border>
+            <Border Grid.Column="2" Classes="stat-tile">
+                <StackPanel Spacing="6">
+                    <TextBlock Text="Status" Classes="muted" FontSize="11" />
+                    <TextBlock Text="{Binding ProgressPhase}" FontSize="12" TextWrapping="Wrap" />
+                    <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding IsScanning}">
+                        <ProgressBar IsIndeterminate="True" Width="130" Height="8" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding ElapsedDisplay}" FontSize="12" Classes="muted" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding ElapsedDisplay}" FontSize="12" Classes="muted" IsVisible="{Binding !IsScanning}" />
+                </StackPanel>
+            </Border>
+        </Grid>
+
         <ScrollViewer Grid.Row="3">
-            <ItemsControl ItemsSource="{Binding Groups}">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:DuplicateGroupViewModel">
-                        <Expander HorizontalAlignment="Stretch" Margin="0,0,0,8">
-                            <Expander.Header>
-                                <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
-                                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="14">
-                                        <TextBlock Text="{Binding Header}" FontWeight="SemiBold" />
-                                        <TextBlock Text="{Binding ReclaimText}" Classes="muted" FontSize="12" VerticalAlignment="Center" />
+            <Grid>
+                <ItemsControl ItemsSource="{Binding Groups}" IsVisible="{Binding IsDuplicateMode}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:DuplicateGroupViewModel">
+                            <Expander HorizontalAlignment="Stretch" Margin="0,0,0,8">
+                                <Expander.Header>
+                                    <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+                                        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="14">
+                                            <TextBlock Text="{Binding Header}" FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding ReclaimText}" Classes="muted" FontSize="12" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                                            <Button Content="Gruppe auswählen" Classes="ghost" FontSize="10" Padding="7,3"
+                                                    Command="{Binding SelectAllButOneFilesCommand}" />
+                                            <Button Content="Gruppe leeren" Classes="ghost" FontSize="10" Padding="7,3"
+                                                    Command="{Binding SelectNoFilesCommand}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Expander.Header>
+                                <ItemsControl ItemsSource="{Binding Files}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:DuplicateFileViewModel">
+                                            <Grid ColumnDefinitions="Auto,Auto,*" Margin="0,3">
+                                                <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected, Mode=TwoWay}" />
+                                                <Border Grid.Column="1" Background="#2638E1F2" CornerRadius="5" Padding="6,1" Margin="0,0,8,0"
+                                                        IsVisible="{Binding IsKeepCandidate}">
+                                                    <TextBlock Text="Original" FontSize="10" Foreground="#22D3EE" />
+                                                </Border>
+                                                <StackPanel Grid.Column="2">
+                                                    <TextBlock Text="{Binding FileName}" FontSize="12" FontWeight="SemiBold" />
+                                                    <TextBlock Text="{Binding Directory}" FontSize="10" Classes="muted" TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Expander>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <ItemsControl ItemsSource="{Binding LargeFiles}" IsVisible="{Binding IsLargeFileMode}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:LargeFileItemViewModel">
+                            <Border Classes="stat-tile" Margin="0,0,0,6" Padding="12" ToolTip.Tip="{Binding Path}">
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                                    <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected, Mode=TwoWay}" VerticalAlignment="Center" />
+                                    <StackPanel Grid.Column="1" Spacing="2">
+                                        <TextBlock Text="{Binding FileName}" FontSize="13" FontWeight="SemiBold"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Directory}" FontSize="10" Classes="muted"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <Border Classes="chip" Padding="6,1">
+                                                <TextBlock Text="{Binding AgeText}" FontSize="9" Classes="muted" />
+                                            </Border>
+                                            <TextBlock Text="{Binding DateDisplay}" FontSize="9" Classes="muted"
+                                                       VerticalAlignment="Center" />
+                                        </StackPanel>
                                     </StackPanel>
-                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
-                                        <Button Content="Gruppe auswählen" Classes="ghost" FontSize="10" Padding="7,3"
-                                                Command="{Binding SelectAllButOneFilesCommand}" />
-                                        <Button Content="Gruppe leeren" Classes="ghost" FontSize="10" Padding="7,3"
-                                                Command="{Binding SelectNoFilesCommand}" />
+                                    <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right">
+                                        <TextBlock Text="{Binding SizeDisplay}" FontSize="15" FontWeight="Bold"
+                                                   Foreground="#A855F7" HorizontalAlignment="Right" />
+                                        <TextBlock Text="Größe" FontSize="9" Classes="muted" HorizontalAlignment="Right" />
                                     </StackPanel>
                                 </Grid>
-                            </Expander.Header>
-                            <ItemsControl ItemsSource="{Binding Files}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:DuplicateFileViewModel">
-                                        <Grid ColumnDefinitions="Auto,Auto,*" Margin="0,3">
-                                            <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected, Mode=TwoWay}" />
-                                            <Border Grid.Column="1" Background="#2A3550" CornerRadius="5" Padding="6,1" Margin="0,0,8,0"
-                                                    IsVisible="{Binding IsKeepCandidate}">
-                                                <TextBlock Text="Original" FontSize="10" Foreground="#22D3EE" />
-                                            </Border>
-                                            <StackPanel Grid.Column="2">
-                                                <TextBlock Text="{Binding FileName}" FontSize="12" FontWeight="SemiBold" />
-                                                <TextBlock Text="{Binding Directory}" FontSize="10" Classes="muted" TextTrimming="CharacterEllipsis" />
-                                            </StackPanel>
-                                        </Grid>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </Expander>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Grid>
         </ScrollViewer>
     </Grid>
 </UserControl>

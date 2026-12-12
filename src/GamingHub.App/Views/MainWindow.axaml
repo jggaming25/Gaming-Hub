@@ -8,22 +8,23 @@
         x:DataType="vm:MainViewModel"
         Icon="/Assets/logo.ico"
         Title="Gaming Hub"
-        Width="1220" Height="780" MinWidth="820" MinHeight="600"
+        Width="1240" Height="800" MinWidth="880" MinHeight="620"
         Background="{DynamicResource AppBgGradient}">
 
     <Design.DataContext>
         <vm:MainViewModel />
     </Design.DataContext>
 
-    <Grid ColumnDefinitions="260,*">
+    <Grid ColumnDefinitions="256,*">
         <!-- Sidebar -->
-        <Border Grid.Column="0" Background="{DynamicResource SidebarBrush}">
+        <Border Grid.Column="0" Background="{DynamicResource SidebarGradient}">
             <Border.BorderThickness>0,0,1,0</Border.BorderThickness>
-            <Border.BorderBrush>#22FFFFFF</Border.BorderBrush>
+            <Border.BorderBrush>#18FFFFFF</Border.BorderBrush>
             <Grid RowDefinitions="Auto,*,Auto">
-                <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="20,24,20,20" Spacing="13">
-                    <Border CornerRadius="10" Padding="0" VerticalAlignment="Center">
-                        <Image Source="/Assets/logo.png" Width="40" Height="40" />
+                <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="20,24,20,22" Spacing="12">
+                    <Border CornerRadius="14" Padding="3" VerticalAlignment="Center"
+                            Background="#14FFFFFF" BorderBrush="#28FFFFFF" BorderThickness="1">
+                        <Image Source="/Assets/logo.png" Width="42" Height="42" />
                     </Border>
                     <StackPanel VerticalAlignment="Center" Spacing="2">
                         <TextBlock Text="{Binding AppName}" FontSize="17" FontWeight="Bold" LetterSpacing="0.3" />
@@ -31,37 +32,47 @@
                     </StackPanel>
                 </StackPanel>
 
-                <ListBox Grid.Row="1"
-                         Classes="nav"
-                         ItemsSource="{Binding NavItems}"
-                         SelectedItem="{Binding SelectedNav, Mode=TwoWay}"
-                         Background="Transparent"
-                         BorderThickness="0"
-                         Margin="12,4">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate x:DataType="vm:NavItem">
-                            <Grid ColumnDefinitions="Auto,*,Auto"
-                                  Opacity="{Binding IsLocked, Converter={x:Static vm:CommonConverters.LockedOpacity}}">
-                                <Border Grid.Column="0" CornerRadius="6" Width="30" Height="30" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}"
-                                               FontSize="16" Classes="navglyph" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                </Border>
-                                <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="13.5" Classes="navlabel"
-                                           VerticalAlignment="Center" Margin="6,0,0,0" />
-                                <TextBlock Grid.Column="2" Text="&#xE72E;" FontFamily="{StaticResource IconFont}"
-                                           FontSize="12" Classes="navglyph" VerticalAlignment="Center"
-                                           IsVisible="{Binding IsLocked}"
-                                           ToolTip.Tip="Nur mit Premium nutzbar" />
-                            </Grid>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
+                <Grid Grid.Row="1" RowDefinitions="Auto,*" Margin="12,0,12,0">
+                    <TextBlock Grid.Row="0" Text="BEREICHE" Classes="eyebrow" Margin="10,0,0,8" />
+                    <ListBox Grid.Row="1"
+                             Classes="nav"
+                             ItemsSource="{Binding NavItems}"
+                             SelectedItem="{Binding SelectedNav, Mode=TwoWay}"
+                             Background="Transparent"
+                             BorderThickness="0">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:NavItem">
+                                <Grid ColumnDefinitions="Auto,*,Auto"
+                                      Opacity="{Binding IsLocked, Converter={x:Static vm:CommonConverters.LockedOpacity}}">
+                                    <Border Grid.Column="0" CornerRadius="7" Width="30" Height="30" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}"
+                                                   FontSize="16" Classes="navglyph" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="13.5" Classes="navlabel"
+                                               VerticalAlignment="Center" Margin="7,0,0,0" />
+                                    <TextBlock Grid.Column="2" Text="&#xE72E;" FontFamily="{StaticResource IconFont}"
+                                               FontSize="12" Classes="navglyph" VerticalAlignment="Center"
+                                               IsVisible="{Binding IsLocked}"
+                                               ToolTip.Tip="Nur mit Premium nutzbar" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Grid>
 
                 <StackPanel Grid.Row="2" Margin="14,8" Spacing="8">
-                    <Border Padding="16,12" CornerRadius="12" Background="{DynamicResource PanelBrush}" BorderBrush="#22FFFFFF" BorderThickness="1">
-                        <StackPanel Spacing="4">
-                            <TextBlock Text="Gaming Hub" FontSize="12" FontWeight="SemiBold" />
-                            <TextBlock Text="{Binding VersionDisplay}" FontSize="11" Classes="muted" />
+                    <Border Padding="16,12" CornerRadius="14" Background="{DynamicResource PanelBrush}" BorderBrush="#22FFFFFF" BorderThickness="1">
+                        <StackPanel Spacing="7">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Grid.Column="0" Text="Gaming Hub" FontSize="12" FontWeight="SemiBold" />
+                                <Border Grid.Column="1" Classes="chip" Padding="7,2">
+                                    <StackPanel Orientation="Horizontal" Spacing="5">
+                                        <Border Width="6" Height="6" CornerRadius="3" Background="{DynamicResource SuccessBrush}"
+                                                VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding VersionDisplay}" FontSize="10" Classes="muted" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
 
                             <Button Command="{Binding RestartNowCommand}"
                                     IsVisible="{Binding ShowRestartBanner}"
@@ -103,7 +114,7 @@
 
                             <!-- Offline-Hinweis -->
                             <Border IsVisible="{Binding ShowOfflineHint}"
-                                    Margin="0,12,0,0" Padding="12,10" CornerRadius="8"
+                                    Margin="0,8,0,0" Padding="12,10" CornerRadius="10"
                                     Background="#F8717122" BorderBrush="#F87171" BorderThickness="1">
                                 <StackPanel Spacing="6">
                                     <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Center">
@@ -121,15 +132,56 @@
             </Grid>
         </Border>
 
-        <!-- Content -->
-        <Grid Grid.Column="1" RowDefinitions="*,Auto">
-            <Border Grid.Row="0" Margin="8" Classes="transition-root" x:Name="ContentHost">
+        <!-- Inhalt -->
+        <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto">
+            <!-- Topbar mit Seitenkontext und Live-Status -->
+            <Border Grid.Row="0" Padding="22,0" Height="64"
+                    Background="#66080B16" BorderBrush="#14FFFFFF" BorderThickness="0,0,0,1">
+                <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+                    <StackPanel Grid.Column="0" Spacing="1" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding CurrentPageTitle}" FontSize="17" FontWeight="Bold" />
+                        <TextBlock Text="Gaming Hub · Dein Setup im Blick" FontSize="10" Classes="muted" />
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Border Classes="chip" IsVisible="{Binding ShowGamingModeActive}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Border Width="7" Height="7" CornerRadius="4" Background="{DynamicResource SuccessBrush}"
+                                        VerticalAlignment="Center" Classes="pulse" />
+                                <TextBlock Text="Gaming Mode aktiv" FontSize="11" FontWeight="SemiBold"
+                                           Foreground="#B9F6D2" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Classes="chip" IsVisible="{Binding ShowRunningGame}" Background="#1D38E1F2"
+                                BorderBrush="#4838E1F2">
+                            <StackPanel Orientation="Horizontal" Spacing="7">
+                                <TextBlock Text="▶" FontSize="10" Foreground="{DynamicResource AccentCyanBrush}"
+                                           VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding RunningGameName}" FontSize="11" FontWeight="SemiBold"
+                                           MaxWidth="150" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding RunningGameTime}" FontSize="10" Classes="muted"
+                                           VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Classes="chip" ToolTip.Tip="Deine Bibliothek, Spielzeit und Systemwerte an einem Ort">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <TextBlock Text="🎮" FontSize="11" VerticalAlignment="Center" />
+                                <TextBlock Text="Gaming Hub" FontSize="11" Classes="muted" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <Border Grid.Row="1" Margin="12,10,12,8" Classes="transition-root" x:Name="ContentHost">
                 <Grid>
                     <ContentControl Content="{Binding SelectedView}"
                                     IsEnabled="{Binding !IsSelectedPremiumLocked}" />
 
                     <Border IsVisible="{Binding IsSelectedPremiumLocked}"
-                            CornerRadius="12" Background="#E60B0D1A"
+                            CornerRadius="16" Background="#E60B0D1A"
                             BorderBrush="#33FFFFFF" BorderThickness="1">
                         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"
                                     MaxWidth="520" Spacing="14" Margin="32">
@@ -152,7 +204,8 @@
                 </Grid>
             </Border>
 
-            <Border Grid.Row="1" Background="{DynamicResource BottomBarBrush}" Padding="16,7">
+            <Border Grid.Row="2" Background="{DynamicResource BottomBarBrush}" Padding="18,7"
+                    BorderBrush="#12FFFFFF" BorderThickness="0,1,0,0">
                 <Grid ColumnDefinitions="*,Auto">
                     <TextBlock Grid.Column="0" Text="Haftungsausschluss: Nutzung auf eigene Gefahr – keine Haftung für Schäden an Hard- oder Software."
                                FontSize="11" Classes="muted" VerticalAlignment="Center" />
@@ -183,4 +236,3 @@
         </Grid>
     </Grid>
 </Window>
-

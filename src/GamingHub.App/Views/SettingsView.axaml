@@ -36,6 +36,71 @@
 
             <Border Classes="card">
                 <StackPanel Spacing="10">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="Gaming &amp; Spielstart" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center" />
+                        <Border Background="#2638E1F2" CornerRadius="8" Padding="8,2" VerticalAlignment="Center">
+                            <TextBlock Text="Neu" FontSize="10" Foreground="#38E1F2" />
+                        </Border>
+                    </StackPanel>
+                    <TextBlock Text="Gaming Hub erkennt automatisch, wenn ein Spiel startet. Du entscheidest, ob ein Toast erscheint und ob die laufende Sitzung auf der Spielkarte mitläuft." FontSize="12" Classes="muted" TextWrapping="Wrap" />
+                    <CheckBox Content="Toast anzeigen, wenn ein Spiel startet" IsChecked="{Binding GameStartToastEnabled, Mode=TwoWay}" />
+                    <CheckBox Content="Laufzeit der aktuellen Spielsitzung auf der Spielkarte anzeigen" IsChecked="{Binding ShowSessionTimer, Mode=TwoWay}" />
+                    <Grid ColumnDefinitions="Auto,190,*" Margin="0,4,0,0">
+                        <TextBlock Grid.Column="0" Text="Wochenziel" FontSize="13" VerticalAlignment="Center" Margin="0,0,12,0" />
+                        <NumericUpDown Grid.Column="1" Minimum="0" Maximum="168" Increment="1"
+                                       FormatString="0" Value="{Binding WeeklyGoalHours, Mode=TwoWay}"
+                                       ToolTip.Tip="Wochenziel in Stunden" />
+                        <TextBlock Grid.Column="2" Text="Stunden pro Woche (0 = kein Ziel)" FontSize="11"
+                                   Classes="muted" VerticalAlignment="Center" Margin="12,0,0,0" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <Border Classes="card">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="Gaming Mode" FontWeight="SemiBold" FontSize="16" />
+                    <TextBlock Text="Der Gaming Mode reduziert Ablenkung und Hintergrundlast, sobald ein Spiel läuft. Beim Beenden des letzten Spiels wird alles automatisch zurückgesetzt." FontSize="12" Classes="muted" TextWrapping="Wrap" />
+                    <CheckBox Content="Gaming Mode in der Spielebibliothek erlauben" IsChecked="{Binding GamingModeEnabled, Mode=TwoWay}" />
+                    <CheckBox Content="Automatisch beim Spielstart aktivieren" IsChecked="{Binding GamingModeAuto, Mode=TwoWay}" />
+                    <CheckBox Content="Desktop-Benachrichtigungen währenddessen unterdrücken" IsChecked="{Binding GamingModeMuteNotifications, Mode=TwoWay}" />
+                    <CheckBox Content="Energiesparplan „Höchstleistung“ aktivieren (wird danach wiederhergestellt)" IsChecked="{Binding GamingModeHighPerformance, Mode=TwoWay}" />
+                    <CheckBox Content="Konfigurierte Hintergrund-Programme beim Spielstart beenden" IsChecked="{Binding GamingModeCloseBackgroundApps, Mode=TwoWay}" />
+                    <StackPanel Spacing="4" Margin="0,2,0,0">
+                        <TextBlock Text="Zu beendende Prozesse (durch Komma getrennt, ohne .exe)" FontSize="12" FontWeight="SemiBold" />
+                        <TextBox Text="{Binding GamingModeCloseProcessesText, Mode=TwoWay}"
+                                 PlaceholderText="z. B. chrome, msedge, spotify" />
+                        <TextBlock Text="Gaming Hub selbst und Discord (bei aktiver Rich Presence) werden nie beendet." FontSize="10" Classes="muted" TextWrapping="Wrap" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Classes="card">
+                <StackPanel Spacing="10">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="Discord Rich Presence" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center" />
+                        <Border Background="#268B5CF6" CornerRadius="8" Padding="8,2" VerticalAlignment="Center">
+                            <TextBlock Text="Optional" FontSize="10" Foreground="#C4B5FD" />
+                        </Border>
+                    </StackPanel>
+                    <TextBlock Text="Zeige deinen Discord-Freunden, welches Spiel gerade läuft. Dafür wird eine eigene Discord-Anwendung mit einer Client-ID benötigt; der Discord-Client muss auf dem PC laufen." FontSize="12" Classes="muted" TextWrapping="Wrap" />
+                    <CheckBox Content="Rich Presence beim Spielen anzeigen" IsChecked="{Binding DiscordPresenceEnabled, Mode=TwoWay}" />
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Client-ID der Discord-Anwendung" FontSize="12" FontWeight="SemiBold" />
+                        <TextBox Text="{Binding DiscordClientId, Mode=TwoWay}" PlaceholderText="z. B. 123456789012345678" />
+                        <TextBlock Text="Die Client-ID findest du im Discord Developer Portal unter „Applications“ → deine App → „OAuth2“." FontSize="10" Classes="muted" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <Border Background="#0B0F1E" CornerRadius="8" Padding="10" BorderBrush="#1FFFFFFF" BorderThickness="1">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Border Width="7" Height="7" CornerRadius="4" Background="{DynamicResource AccentVioletBrush}"
+                                    VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding DiscordStatusText}" FontSize="11" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <Border Classes="card">
+                <StackPanel Spacing="10">
                     <TextBlock Text="Start &amp; Hintergrund" FontWeight="SemiBold" FontSize="16" />
                     <TextBlock Text="Mit Windows starten: Gaming Hub wird beim Anmelden automatisch gestartet und legt sich versteckt in den System-Tray – die System-Ressourcen-Erfassung läuft dann dauerhaft im Hintergrund. Das Schließen des Fensters minimiert die App in den Tray (sie läuft weiter)." FontSize="12" Classes="muted" TextWrapping="Wrap" />
                     <CheckBox Content="Gaming Hub automatisch beim Windows-Start starten (im Hintergrund)" IsChecked="{Binding AutostartEnabled, Mode=TwoWay}" />
@@ -144,6 +209,19 @@
                         <Button Content="Ordner öffnen" Command="{Binding OpenLogFolderCommand}" FontSize="12" />
                         <Button Content="Leeren" Command="{Binding ClearLogCommand}" FontSize="12" />
                     </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Classes="card">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="Daten &amp; Sicherung" FontWeight="SemiBold" FontSize="16" />
+                    <TextBlock Text="Sichere alle Einstellungen (Design, Benachrichtigungen, Gaming Mode, Discord, Cleanup-Filter und mehr) als JSON-Datei – ideal für einen neuen PC oder als Backup vor Experimenten." FontSize="12" Classes="muted" TextWrapping="Wrap" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="⬇ Einstellungen exportieren…" Click="ExportSettingsClick" Classes="accent" FontSize="12" />
+                        <Button Content="⬆ Einstellungen importieren…" Click="ImportSettingsClick" Classes="ghost" FontSize="12" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding SettingsTransferStatus}" FontSize="11" Foreground="#4ADE80"
+                               TextWrapping="Wrap" IsVisible="{Binding SettingsTransferStatus, Converter={x:Static vm:CommonConverters.NotEmpty}}" />
                 </StackPanel>
             </Border>
 

@@ -25,6 +25,10 @@ internal sealed class OpenRgbClient : IDisposable
         public const uint RequestProtocolVersion = 40;
         public const uint SetClientName = 50;
         public const uint DeviceListUpdated = 100;
+        public const uint DetectionStarted = 101;
+        public const uint DetectionProgress = 102;
+        public const uint DetectionFinished = 103;
+        public const uint RequestRescanDevices = 140;
         public const uint UpdateLeds = 1050;
         public const uint UpdateZoneLeds = 1051;
         public const uint SetCustomMode = 1100;
@@ -153,6 +157,18 @@ internal sealed class OpenRgbClient : IDisposable
         return ParseDevice(pkt.Data, ProtocolVersion);
     }
 
+    /// <summary>Fordert OpenRGB auf, die Hardware erneut nach RGB-Geräten zu
+    /// durchsuchen (SDK-Paket 140). Nützlich, wenn eine Maus/ein Lüfter erst
+    /// nach dem Start von OpenRGB eingesteckt oder freigegeben wurde.</summary>
+    public void RequestRescanDevices()
+    {
+        lock (_gate)
+        {
+            EnsureConnected();
+            Send(Packet.RequestRescanDevices, 0, Array.Empty<byte>());
+        }
+    }
+
     // ---------------------------------------------------------------
     // Steuerung
     // ---------------------------------------------------------------
@@ -272,7 +288,12 @@ internal sealed class OpenRgbClient : IDisposable
         for (var attempt = 0; attempt < 256; attempt++)
         {
             var pkt = Receive();
-            if (pkt.Id == Packet.DeviceListUpdated) { DeviceListDirty = true; continue; }
+            if (pkt.Id is Packet.DeviceListUpdated or Packet.DetectionStarted
+                or Packet.DetectionProgress or Packet.DetectionFinished)
+            {
+                DeviceListDirty = true;
+                continue;
+            }
             if (pkt.Id == Packet.Ack) continue;
             if (pkt.Id == id && (id == Packet.RequestControllerCount || pkt.DeviceIndex == deviceIndex))
                 return pkt;

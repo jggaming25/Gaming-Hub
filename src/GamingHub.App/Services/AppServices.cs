@@ -16,6 +16,7 @@ public static class AppServices
     public static SystemMonitorService SystemMonitor { get; }
     public static HistoryService History { get; }
     public static InternetService Internet { get; }
+    public static NetworkDiagnosticsService NetDiag { get; }
     public static RgbService Rgb { get; }
     public static CompatibilityService Compatibility { get; }
     public static WebResearchService WebResearch { get; }
@@ -27,6 +28,11 @@ public static class AppServices
     public static BugService Bugs { get; }
     public static ScreenTimeService ScreenTime { get; }
     public static DuplicateProcessCleanupService DuplicateProcessCleanup { get; }
+    public static CoverArtService Covers { get; }
+    public static LargeFileFinderService LargeFiles { get; }
+    public static HardwareHealthService HardwareHealth { get; }
+    public static GamingModeService GamingMode { get; }
+    public static DiscordPresenceService Discord { get; }
     public static NotificationService Notifications { get; } = new();
 
     public static void Shutdown()
@@ -37,6 +43,8 @@ public static class AppServices
         DuplicateProcessCleanup.Stop();
         Rgb.Disconnect();
         Auth.Stop();
+        Discord.Shutdown();
+        HardwareHealth.Dispose();
         Notifications.Shutdown();
     }
 
@@ -79,6 +87,7 @@ public static class AppServices
         SystemMonitor = new SystemMonitorService();
         History = new HistoryService();
         Internet = new InternetService();
+        NetDiag = new NetworkDiagnosticsService();
         Rgb = new RgbService(Settings.DataDirectory);
         Compatibility = new CompatibilityService();
         WebResearch = new WebResearchService();
@@ -92,8 +101,37 @@ public static class AppServices
         ScreenTime = new ScreenTimeService(Settings.DataDirectory);
         DuplicateProcessCleanup = new DuplicateProcessCleanupService();
         DuplicateProcessCleanup.Message += LogService.Info;
+        Covers = new CoverArtService(Settings.DataDirectory);
+        LargeFiles = new LargeFileFinderService();
+        HardwareHealth = new HardwareHealthService();
+        GamingMode = new GamingModeService();
+        Discord = new DiscordPresenceService();
+        WireGameEvents();
         Internet.Start();
         ScreenTime.Start();
         DuplicateProcessCleanup.Start();
+        Discord.RefreshConfiguration();
+    }
+
+    private static void WireGameEvents()
+    {
+        Games.SessionStarted += game =>
+        {
+            GamingMode.OnGameStarted(game);
+            Discord.OnGameStarted(game);
+
+            if (game.Category == GamingHub.Core.Models.GameCategory.Game &&
+                Settings.Settings.GameStartToastEnabled)
+            {
+                Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                    Notifications.Show("Spiel gestartet", $"{game.Name} gestartet – viel Spaß!"));
+            }
+        };
+
+        Games.SessionEnded += game =>
+        {
+            GamingMode.OnGameEnded(game);
+            Discord.OnGameEnded(game);
+        };
     }
 }
