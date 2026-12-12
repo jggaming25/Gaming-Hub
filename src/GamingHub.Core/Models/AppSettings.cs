@@ -70,6 +70,20 @@ public sealed class AppSettings
     /// <summary>Client-ID der Discord-Anwendung für Rich Presence.</summary>
     public string? DiscordClientId { get; set; }
 
+    // ---------------- RGB Vendor Process Handling ----------------
+
+    /// <summary>Ob automatisch bei erkannten Hersteller‑Programmen
+    /// geschlossen werden soll, ohne Nachfrage.</summary>
+    public bool RgbVendorCloseProcesses { get; set; } = true;
+
+    /// <summary>Prozess‑Names (ohne .exe), die beim Finden automatisch geschlossen werden.</summary>
+    public List<string> RgbVendorProcessesToClose { get; set; } = new()
+    {
+        "icue", "corairservice", "armourycrate", "armourycratesvc",
+        "mysticlight", "razer", "lgd", "lghub", "steelseriesgg",
+        "steelservice", "signalrgb"
+    };
+
     // ---------------- Disk Cleanup: große Dateien ----------------
 
     public long LargeFileMinSizeBytes { get; set; } = 500L * 1024 * 1024;

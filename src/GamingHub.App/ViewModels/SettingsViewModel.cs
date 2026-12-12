@@ -50,7 +50,8 @@ public partial class SettingsViewModel : ViewModelBase
         ("cleanup_enabled", "Disk Cleanup erlauben"),
         ("games_enabled", "Spielebibliothek erlauben"),
         ("bugreport_enabled", "Bugreport erlauben"),
-        ("internet_checker_enabled", "Internet-Checker erlauben")
+        ("internet_checker_enabled", "Internet-Checker erlauben"),
+        ("rgb_vendor_close", "Hersteller‑Programme beim RGB‑Auto‑Detect automatisch schließen")
     };
 
     public ObservableCollection<FlagToggle> Flags { get; } = new();
