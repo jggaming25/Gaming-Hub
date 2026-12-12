@@ -230,7 +230,6 @@ public sealed class DiscordPresenceService : IDisposable
         string? id = string.IsNullOrWhiteSpace(settings.DiscordClientId)
             ? null
             : settings.DiscordClientId!.Trim();
-        string? userId = settings.DiscordUserId;
 
         bool reconnect;
         lock (_lock)
@@ -244,11 +243,9 @@ public sealed class DiscordPresenceService : IDisposable
                 ? "Deaktiviert."
                 : id is null
                     ? "App-ID fehlt – trage unten die Client-ID deiner Discord-Anwendung ein."
-                    : userId is not null
-                        ? _connected
-                            ? "Verbunden – Rich Presence ist aktiv."
-                            : "Bereit – verbindet sich beim nächsten Spielstart mit Discord."
-                        : "Verbunden – Rich Presence aktiv (User-ID optional)";
+                    : _connected
+                        ? "Verbunden – Rich Presence ist aktiv."
+                        : "Bereit – verbindet sich beim nächsten Spielstart mit Discord.";
         }
 
         if (!enabled || id is null)
@@ -353,11 +350,7 @@ public sealed class DiscordPresenceService : IDisposable
             }
 
             string state = BuildStateText();
-            string userRef = settings.DiscordUserId;
-            string details = userRef is not null
-                ? $"Spielt {gameName} (via Gaming Hub, {userRef})"
-                : $"Spielt {gameName}";
-            await _rpc.SetActivityAsync(details, state, started, CancellationToken.None)
+            await _rpc.SetActivityAsync($"Spielt {gameName}", state, started, CancellationToken.None)
                 .ConfigureAwait(false);
             lock (_lock)
             {

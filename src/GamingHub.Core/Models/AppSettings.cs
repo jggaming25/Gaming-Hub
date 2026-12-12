@@ -70,9 +70,6 @@ public sealed class AppSettings
     /// <summary>Client-ID der Discord-Anwendung für Rich Presence.</summary>
     public string? DiscordClientId { get; set; }
 
-    /// <summary>Eigene Discord-User-ID für die Anzeige in Rich Presence.</summary>
-    public string? DiscordUserId { get; set; }
-
     // ---------------- Disk Cleanup: große Dateien ----------------
 
     public long LargeFileMinSizeBytes { get; set; } = 500L * 1024 * 1024;
