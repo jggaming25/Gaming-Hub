@@ -27,6 +27,22 @@ const FEATURES = [
 
 const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: "0.7.0",
+    date: "12.12.2026",
+    items: [
+      "Spielebibliothek: Cover-Bilder für Steam-Spiele, Favoriten mit Stern (oben einsortiert) und ein modernes Karten-Design mit aufgeräumter Detailansicht.",
+      "Wochenbericht: Die Spielzeit der aktuellen Woche wird als Balkendiagramm mit Top-Spiel und optionalem Wochenziel direkt in der Bibliothek angezeigt.",
+      "Gaming Mode: Auf Wunsch werden beim Spielstart Desktop-Benachrichtigungen unterdrückt, der Energiesparplan auf Höchstleistung gesetzt und festgelegte Hintergrund-Programme beendet – beim Spielende wird alles automatisch zurückgesetzt.",
+      "Hardware: CPU-/GPU-Temperaturen und SMART-Werte der Datenträger (Status, Größe, Temperatur, Abnutzung und Betriebsstunden) unter System-Ressourcen.",
+      "Disk Cleanup: Neuer Modus „Große Dateien“ findet alte, große Dateien ab einer wählbaren Größe und Altersgrenze und legt sie sicher in den Papierkorb.",
+      "Spielstart: Optionaler Toast beim Start eines Spiels; die laufende Sitzung lässt sich mit Timer direkt auf der Spielkarte anzeigen.",
+      "Discord Rich Presence: Zeigt das laufende Spiel in Discord an; die Client-ID der eigenen Discord-Anwendung wird in den Einstellungen hinterlegt.",
+      "Einstellungen: Export und Import als JSON-Datei sichern alle Optionen (Design, Benachrichtigungen, Gaming Mode, Discord, Cleanup und mehr).",
+      "Design: Modernes Dark-Gaming-Interface mit Hero-Bereichen, Status-Chips, kompakten Filtern, aufgeräumter Navigation und überarbeiteten Karten auf allen Seiten.",
+      "Version 0.7.0"
+    ]
+  },
+  {
     version: "0.6.11",
     date: "08.11.2026",
     items: [
