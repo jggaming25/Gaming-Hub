@@ -509,10 +509,10 @@ public partial class ResourcesViewModel : ViewModelBase
     {
         CpuTempDisplay = snapshot.CpuTemperatureCelsius is { } cpu
             ? $"{cpu:0} °C"
-            : "n. v.";
+            : "n. v. (Start als Admin für volle Sensoren)";
         GpuTempDisplay = snapshot.GpuTemperatureCelsius is { } gpu
             ? $"{gpu:0} °C"
-            : "n. v.";
+            : "n. v. (Start als Admin für volle Sensoren)";
         HealthStatusText = snapshot.SensorStatus;
 
         Disks.Clear();

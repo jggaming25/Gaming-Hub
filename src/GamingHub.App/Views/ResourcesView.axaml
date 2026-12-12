@@ -533,39 +533,41 @@
                         </StackPanel>
                         <TextBlock Text="Lokale Benutzerkonten und Benutzergruppen dieses PCs." FontSize="11" Classes="muted" />
                         <ProgressBar IsIndeterminate="True" Height="4" IsVisible="{Binding IsLoadingAccounts}" />
-                        <Grid ColumnDefinitions="*,*">
-                            <StackPanel Grid.Column="0" Margin="0,0,12,0" Spacing="4">
-                                <TextBlock Text="Benutzerkonten" FontWeight="SemiBold" FontSize="12" />
-                                <TextBlock Text="Keine gefunden." Classes="muted" FontSize="11" IsVisible="{Binding !HasLocalUsers}" />
-                                <ItemsControl ItemsSource="{Binding LocalUsers}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="models:LocalUserInfo">
-                                            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2">
-                                                <TextBlock Text="{Binding Name}" FontSize="12" />
-                                                <TextBlock Text="{Binding FullName}" FontSize="11" Classes="muted" />
-                                                <Border IsVisible="{Binding Disabled}" Background="#F8717133" CornerRadius="4" Padding="5,1" VerticalAlignment="Center">
-                                                    <TextBlock Text="deaktiviert" FontSize="9" Foreground="#F87171" />
-                                                </Border>
-                                            </StackPanel>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </StackPanel>
-                            <StackPanel Grid.Column="1" Spacing="4">
-                                <TextBlock Text="Benutzergruppen" FontWeight="SemiBold" FontSize="12" />
-                                <TextBlock Text="Keine gefunden." Classes="muted" FontSize="11" IsVisible="{Binding !HasLocalGroups}" />
-                                <ItemsControl ItemsSource="{Binding LocalGroups}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="models:LocalGroupInfo">
-                                            <StackPanel Margin="0,2">
-                                                <TextBlock Text="{Binding Name}" FontSize="12" />
-                                                <TextBlock Text="{Binding Description}" FontSize="10" Classes="muted" TextWrapping="Wrap" />
-                                            </StackPanel>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </StackPanel>
-                        </Grid>
+                        <ScrollViewer MaxHeight="300" VerticalScrollBarVisibility="Auto">
+                            <Grid ColumnDefinitions="*,*">
+                                <StackPanel Grid.Column="0" Margin="0,0,12,0" Spacing="4">
+                                    <TextBlock Text="Benutzerkonten" FontWeight="SemiBold" FontSize="12" />
+                                    <TextBlock Text="Keine gefunden." Classes="muted" FontSize="11" IsVisible="{Binding !HasLocalUsers}" />
+                                    <ItemsControl ItemsSource="{Binding LocalUsers}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="models:LocalUserInfo">
+                                                <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2">
+                                                    <TextBlock Text="{Binding Name}" FontSize="12" />
+                                                    <TextBlock Text="{Binding FullName}" FontSize="11" Classes="muted" />
+                                                    <Border IsVisible="{Binding Disabled}" Background="#F8717133" CornerRadius="4" Padding="5,1" VerticalAlignment="Center">
+                                                        <TextBlock Text="deaktiviert" FontSize="9" Foreground="#F87171" />
+                                                    </Border>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="4">
+                                    <TextBlock Text="Benutzergruppen" FontWeight="SemiBold" FontSize="12" />
+                                    <TextBlock Text="Keine gefunden." Classes="muted" FontSize="11" IsVisible="{Binding !HasLocalGroups}" />
+                                    <ItemsControl ItemsSource="{Binding LocalGroups}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="models:LocalGroupInfo">
+                                                <StackPanel Margin="0,2">
+                                                    <TextBlock Text="{Binding Name}" FontSize="12" />
+                                                    <TextBlock Text="{Binding Description}" FontSize="10" Classes="muted" TextWrapping="Wrap" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Grid>
+                        </ScrollViewer>
                     </StackPanel>
                 </Border>
 

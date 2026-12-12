@@ -229,4 +229,79 @@ public partial class ProfileViewModel : ViewModelBase
         await AppServices.Auth.SignOutAsync();
         StatusText = "Abgemeldet.";
     }
+
+    // --- Admin-Funktion: Benachrichtigungen für Benutzer ---
+    private string _adminUserSelect = string.Empty;
+    private string _adminMessage = string.Empty;
+    private DateTimeOffset _adminLastSentUtc = DateTimeOffset.MinValue;
+    private ObservableCollection<string> _adminPermanentNotifications = new();
+
+    public ObservableCollection<string> AdminPermanentNotifications => _adminPermanentNotifications;
+
+    [RelayCommand]
+    private async Task SendAdminNotificationAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_adminUserSelect) || string.IsNullOrWhiteSpace(_adminMessage))
+        {
+            StatusText = "Bitte Benutzer und Nachricht eingeben.";
+            return;
+        }
+
+        // 20-Sekunden-Cooldown prüfen
+        if (DateTimeOffset.UtcNow - _adminLastSentUtc < TimeSpan.FromSeconds(20))
+        {
+            StatusText = "Bitte warten Sie 20 Sekunden bevor Sie erneut benachrichtigen.";
+            return;
+        }
+
+        // Native Windows-Toast senden
+        try
+        {
+            AppServices.Notifications.Show(
+                $"Admin-Benachrichtigung",
+                $"An {_adminUserSelect}: {_adminMessage}"
+            );
+            _adminLastSentUtc = DateTimeOffset.UtcNow;
+            StatusText = "Benachrichtigung gesendet.";
+
+            // Permanente Nachricht zur Liste hinzufügen
+            _adminPermanentNotifications.Insert(0, $"[{DateTime.UtcNow:HH:mm:ss}] {_adminUserSelect}: {_adminMessage}");
+            if (_adminPermanentNotifications.Count > 10)
+                _adminPermanentNotifications.RemoveAt(_adminPermanentNotifications.Count - 1);
+
+            // Auch in Datei speichern für das Start-Popup
+            try
+            {
+                string dataDir = AppServices.Settings.DataDirectory;
+                string notesPath = System.IO.Path.Combine(dataDir, "admin-notifications.json");
+                System.IO.Directory.CreateDirectory(dataDir);
+
+                var existing = new System.Collections.Generic.List<string>();
+                if (System.IO.File.Exists(notesPath))
+                {
+                    try
+                    {
+                        var old = System.IO.File.ReadAllText(notesPath);
+                        foreach (var line in old.Split('\n'))
+                        {
+                            if (!string.IsNullOrWhiteSpace(line))
+                                existing.Add(line);
+                        }
+                    }
+                    catch { }
+                }
+
+                existing.Insert(0, $"[{DateTime.UtcNow:HH:mm:ss}] {_adminUserSelect}: {_adminMessage}");
+                if (existing.Count > 10)
+                    existing.RemoveRange(10, existing.Count - 1);
+
+                System.IO.File.WriteAllText(notesPath, string.Join("\n", existing));
+            }
+            catch { /* Dateispeicherfehler dürfen die Benachrichtigung nicht blockieren */ }
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"Fehler beim Senden: {ex.Message}";
+        }
+    }
 }
